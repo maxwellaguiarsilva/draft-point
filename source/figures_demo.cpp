@@ -80,7 +80,8 @@ namespace demo {
 			planar_point	m_half_screen_size;
 		};	//	total 8 floats
 
-		shader::storage_buffer< payload >	m_buffer;
+		using	ssbo	=	shader::storage_buffer< payload >;
+		ssbo	m_buffer;
 	};
 
 
@@ -152,7 +153,8 @@ namespace demo {
 			direction	m_pixel_up;
 		};	//	total 18 floats
 
-		shader::storage_buffer< payload >	m_buffer;
+		using	ssbo	=	shader::storage_buffer< payload >;
+		ssbo	m_buffer;
 		const float	m_focal;
 		const float	m_speed;
 		float		m_pixel_scale{ 0.0f };
@@ -674,7 +676,8 @@ namespace demo {
 		context		m_context;
 		environment	m_environment;
 		camera		m_camera;
-		shader::storage_buffer< figure::payload<> >	m_instances;
+		using	ssbo	=	shader::storage_buffer< figure::payload<> >;
+		ssbo	m_instances;
 		vertex_array	m_vertex_array;
 		figure::loader	m_loader;
 		shader::table	m_shaders;
