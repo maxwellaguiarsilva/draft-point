@@ -15,8 +15,6 @@
 namespace game {
 
 
-__using( ::std::, string )
-
 
 enum class direction
 {

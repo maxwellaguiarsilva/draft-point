@@ -9,7 +9,6 @@
 
 
 __using( ::std::
-	,string
 	,vector
 	,make_shared
 	,print
@@ -66,7 +65,6 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 		,ensure
 	)
 	__using( ::std::
-		,string
 		,vector
 		,println
 		,exception

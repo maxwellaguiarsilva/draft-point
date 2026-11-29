@@ -5,7 +5,6 @@
 
 
 #include <vector>
-#include <exception>
 #include <sak/sak.hpp>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -35,7 +34,6 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 		,ensure
 	)
 	__using( ::std::
-		,string
 		,vector
 		,println
 		,exception

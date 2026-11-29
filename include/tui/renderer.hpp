@@ -22,7 +22,6 @@ __using( ::std::
 	,mutex
 	,shared_ptr
 	,size_t
-	,string
 	,vector
 )
 __using( ::sak::pattern::, dispatcher )

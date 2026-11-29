@@ -4,12 +4,8 @@
 //	
 
 
-#include <print>
-#include <ranges>
 #include <vector>
-#include <memory>
-#include <exception>
-#include <sak/ensure.hpp>
+#include <sak/sak.hpp>
 
 
 const auto red		=	"\033[41;5m";
@@ -49,7 +45,6 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
 	__using( ::sak::, exit_success, exit_failure, ensure )
 	__using( ::std::
-		,string
 		,vector
 		,println
 		,exception

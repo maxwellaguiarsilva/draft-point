@@ -17,7 +17,6 @@
 #include <sak/ranges/views/enumerate.hpp>
 #include <sak/sdl3/application.hpp>
 #include <sak/sdl3/opengl/context.hpp>
-#include <sak/string_tools/placeholder.hpp>
 #include <game/fps.hpp>
 
 
@@ -33,7 +32,6 @@ namespace demo {
 		,pair
 		,remove_cvref_t
 		,size_t
-		,string
 		,string_view
 		,to_string
 		,tuple
@@ -658,7 +656,6 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 		,make_shared
 		,println
 		,runtime_error
-		,string
 		,vector
 	)
 	__using( ::sak::, exit_success, exit_failure )

@@ -4,11 +4,8 @@
 //	
 
 
-#include <print>
-#include <ranges>
 #include <vector>
-#include <exception>
-#include <sak/ensure.hpp>
+#include <sak/sak.hpp>
 #include <random>
 #include <iostream>
 
@@ -17,7 +14,6 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
 	__using( ::sak::, exit_success, exit_failure, ensure )
 	__using( ::std::
-		,string
 		,vector
 		,println
 		,exception

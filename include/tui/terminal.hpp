@@ -30,7 +30,6 @@ __using( ::std::
 	,ostringstream
 	,shared_ptr
 	,stop_token
-	,string
 	,unexpected
 )
 __using( ::sak::, byte )

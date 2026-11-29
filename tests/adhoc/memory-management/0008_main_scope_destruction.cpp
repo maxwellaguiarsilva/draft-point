@@ -4,16 +4,12 @@
 //	
 
 
-#include <print>
-#include <ranges>
 #include <vector>
-#include <exception>
-#include <sak/ensure.hpp>
+#include <sak/sak.hpp>
 #include <sys/wait.h>
 
 
 __using( ::std::
-	,string
 	,vector
 	,println
 	,atexit
@@ -107,7 +103,7 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 	__using( ::sak::, exit_success, exit_failure, ensure )
 	__using( ::std::views::, join_with )
 	__using( ::std::ranges::, to )
-	__using( ::std::, string, vector, println, exception )
+	__using( ::std::, vector, println, exception )
 
 	println( "{}", vector< string >( argument_values, argument_values + argument_count ) | join_with( '\n' ) | to< string >( ) );
 	

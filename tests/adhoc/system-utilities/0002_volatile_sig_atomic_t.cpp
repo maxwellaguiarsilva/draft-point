@@ -5,7 +5,6 @@
 
 
 #include <vector>
-#include <exception>
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <signal.h>
@@ -61,7 +60,6 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 		,ensure
 	)
 	__using( ::std::
-		,string
 		,vector
 		,println
 		,exception
