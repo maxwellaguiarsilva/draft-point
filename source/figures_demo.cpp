@@ -336,7 +336,7 @@ namespace demo {
 							return	pair{
 								 text_entry.first
 								,build_entry(
-									 static_cast< GLuint >( index )
+									 index
 									,text_entry.first
 									,text_entry.second
 								)
@@ -781,7 +781,7 @@ namespace demo {
 		{
 			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
 				ensure(
-					 m_shader_program.storage_binding( string( slot.m_block_name ) ) == static_cast< GLuint >( index )
+					 m_shader_program.storage_binding( string( slot.m_block_name ) ) == index
 					,"unexpected storage binding for: " + string( slot.m_block_name )
 				);
 		}
@@ -793,11 +793,7 @@ namespace demo {
 				const GLuint current_id = slot.m_buffer_id( *this );
 				if( m_bound_ids[ index ] not_eq current_id )
 				{
-					gl_bind_buffer_base(
-						 GL_SHADER_STORAGE_BUFFER
-						,static_cast< GLuint >( index )
-						,current_id
-					);
+					gl_bind_buffer_base( GL_SHADER_STORAGE_BUFFER, index, current_id );
 					m_bound_ids[ index ] = current_id;
 				}
 			}
