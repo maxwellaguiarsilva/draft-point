@@ -30,6 +30,7 @@ namespace demo {
 		,make_shared
 		,map
 		,pair
+		,regex
 		,remove_cvref_t
 		,shared_ptr
 		,size_t
@@ -37,14 +38,43 @@ namespace demo {
 		,to_string
 		,tuple
 	)
+	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::fso::, text_file )
-	__using( ::sak::math::, absolute, arccosine, clamp, cross, dot, min, minus, multiplies, normalize, plus, rotate )
+	__using( ::sak::math::
+		,absolute
+		,arccosine
+		,clamp
+		,cross
+		,dot
+		,min
+		,minus
+		,multiplies
+		,normalize
+		,plus
+		,rotate
+	)
 	__using( ::sak::opengl::, program, shader, vertex_array )
-	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
+	__using( ::sak::ranges::
+		,contains
+		,fold_left_first
+		,index_of
+		,lazy_transform
+		,to
+	)
+	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, application, window )
 	__using( ::sak::string_tools::, placeholder )
-	__using( ::std::ranges::, copy, count, find )
-	__using( ::std::views::, concat, filter, join, join_with, single, transform, values, zip_transform )
+	__using( ::std::ranges::, count, find )
+	__using( ::std::views::
+		,concat
+		,filter
+		,join
+		,join_with
+		,single
+		,transform
+		,values
+		,zip_transform
+	)
 	__using_alias( ::sak::g3f::, color, position, velocity )
 	__using_static( ::sak::g3f::, zero )
 	using	direction		=	::sak::g3f::point;
@@ -55,16 +85,17 @@ namespace demo {
 	{
 	public:
 		environment(
-			 const GLuint binding
-			,const color& background
+			 const color& background
 			,const float ambient
 			,const float volume
-		)	:m_buffer( 1, binding )
+		)	:m_buffer( 1uz, 1uz )
 		{ m_buffer[ 0 ] = { background, ambient, volume, { } }; }
 
 		//	half of the screen size in pixels
 		auto screen_size( const planar_point& value ) noexcept -> void { m_buffer[ 0 ].m_half_screen_size = value / 2.0f; }
+
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
+		auto buffer_id( ) const noexcept -> GLuint { return m_buffer.id( ); }
 
 	private:
 		//	scene-wide values, transferred as flat floats and assembled manually on the gpu
@@ -84,8 +115,8 @@ namespace demo {
 	class camera
 	{
 	public:
-		camera( const GLuint binding, const float focal, const float speed )
-			:m_buffer( 1, binding )
+		camera( const float focal, const float speed )
+			:m_buffer( 1uz, 1uz )
 			,m_focal( focal )
 			,m_speed( speed )
 		{ }
@@ -119,6 +150,7 @@ namespace demo {
 		}
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
+		auto buffer_id( ) const noexcept -> GLuint { return m_buffer.id( ); }
 
 	private:
 		//	world-space pixel vectors derived from the orientation basis and the pixel scale
@@ -151,7 +183,6 @@ namespace demo {
 
 
 	inline constexpr string_view shader_directory{ "data/shader" };
-	inline constexpr string_view dispatch_name{ "figure-dispatch" };
 
 
 	//	compile-time constraint requiring a figure trait to declare its parameter count
@@ -159,19 +190,6 @@ namespace demo {
 	concept is_figure_trait = requires
 	{
 		{ t_type::m_parameter_count } -> convertible_to< size_t >;
-	};
-
-
-	//	parameter budget shared by every figure payload
-	struct parameter
-	{
-		static constexpr size_t capacity = 12uz;
-
-		//	true when every registered trait fits the shared slot budget
-		static constexpr auto fits = [ ]( const is_figure_trait auto&... descriptor )
-		{
-			return	( true and ... and ( descriptor.m_parameter_count <= capacity ) );
-		};
 	};
 
 
@@ -206,18 +224,28 @@ namespace demo {
 	}
 
 
-	//	the figure concept: flat payload record, compile-time traits and the loader of its glsl evaluators
+	//	the figure concept: split ssbo payloads, compile-time traits, loader of two-region glsl files and host storage
 	struct figure
 	{
-		//	fixed-stride flat payload shared across all registered figure types
-		template< size_t t_parameter_count = parameter::capacity >
 		struct payload
 		{
-			position	m_position;
-			float		m_type_id;
-			color		m_color;
-			array< float, t_parameter_count >	m_parameters;
-		};	//	total 8 + t_parameter_count floats
+			struct entry
+			{
+				GLuint	m_type_id;
+				GLuint	m_offset;
+			};
+
+			struct base
+			{
+				position	m_position;
+				color		m_color;
+			};	//	total 7 floats
+
+			struct data
+			{
+				float	m_value;
+			};
+		};
 
 		//	compile-time descriptor carrying only the parameter count, its name is its identifier
 		struct trait
@@ -231,19 +259,17 @@ namespace demo {
 
 		//	apply one per-trait mapping across the whole registered set
 		template< typename t_mapping >
-		static constexpr auto map_traits( const t_mapping& mapping )
-		{
-			return	apply( mapping, traits );
-		}
+		static constexpr auto map_traits( const t_mapping& mapping ) { return apply( mapping, traits ); }
 
-		//	glsl evaluators loaded from individual files, the map key supplies the reflected name while the loader supplies the source and assigns deterministic type ids
+		//	glsl evaluators loaded from individual files, keyed by file stem with deterministic type ids
 		class loader
 		{
 		public:
 			struct entry
 			{
 				GLuint	m_type_id;
-				string	m_source;
+				string	m_declarations;
+				string	m_evaluator;
 			};
 			using	table	=	map< string, entry >;
 
@@ -261,11 +287,38 @@ namespace demo {
 			auto figures( ) const noexcept -> const table& { return m_figures; }
 
 		private:
+			static auto extract_regions( const string& name, const string& source ) -> map< string, string >
+			{
+				map< string, string > regions;
+				for( const auto& [ region_name, region_body ] : source
+					|	regex_matches( regex( "^//\\t(\\w+)[\\r\\n]([\\s\\S]*?)^//\\t\\1", ECMAScript | multiline ) )
+					|	match_pair )
+				{
+					ensure( not contains( regions, region_name ), "duplicate figure region '" + region_name + "' in: " + name );
+					string trimmed = region_body;
+					while( not trimmed.empty( ) and ( trimmed.back( ) == '\n' or trimmed.back( ) == '\r' ) )
+						trimmed.pop_back( );
+					regions.emplace( region_name, ::std::move( trimmed ) );
+				}
+				ensure( contains( regions, "declarations" ), "missing declarations region in figure file: " + name );
+				ensure( contains( regions, "evaluator" ), "missing evaluator region in figure file: " + name );
+				return	regions;
+			}
+
+			static auto build_entry( const GLuint type_id, const string& name, const string& source ) -> entry
+			{
+				auto regions = extract_regions( name, source );
+				return	entry{
+					 type_id
+					,::std::move( regions.at( "declarations" ) )
+					,::std::move( regions.at( "evaluator" ) )
+				};
+			}
+
 			//	load every glsl evaluator from one directory, keyed by file stem
 			//	a directory cannot hold two files with the same stem and the same extension
 			static auto load( const string& base_path ) -> table
 			{
-				__using( ::sak::ranges::views::, enumerate )
 				__using( ::std::filesystem::, directory_iterator, is_directory )
 				ensure( is_directory( base_path ), "unable to open figure directory: " + base_path );
 
@@ -282,7 +335,11 @@ namespace demo {
 							auto&& [ index, text_entry ] = indexed_text;
 							return	pair{
 								 text_entry.first
-								,entry{ static_cast< GLuint >( index ), ::std::move( text_entry.second ) }
+								,build_entry(
+									 static_cast< GLuint >( index )
+									,text_entry.first
+									,text_entry.second
+								)
 							};
 						} )
 					|	to;
@@ -291,33 +348,100 @@ namespace demo {
 			table	m_figures;
 		};
 
-		//	figure block, taken from the braces that open and close its file
-		static auto block( const string& source ) -> string
+		//	split scene storage keeping entries and base in lockstep with per-type tail floats in the data arena
+		class storage
 		{
-			const size_t opening = source.find( '{' );
-			const size_t closing = source.rfind( '}' );
-			ensure( opening < closing and closing < source.size( ), "figure file without a block" );
-			return	source.substr( opening, closing - opening + 1uz );
+		public:
+			template< is_figure_trait t_trait >
+			auto write(
+				 const loader& figure_loader
+				,const position& world_position
+				,const color& tint
+				,const array< float, t_trait::m_parameter_count >& parameters
+			) -> void
+			{
+				m_entries.reserve( m_entries.count( ) + 1uz );
+				m_base.reserve( m_base.count( ) + 1uz );
+				m_data.reserve( m_data.count( ) + t_trait::m_parameter_count );
+
+				m_entries.push_back( {
+					 figure_loader[ evaluator_identifier< t_trait >( ) ].m_type_id
+					,static_cast< GLuint >( m_data.count( ) )
+				} );
+				m_base.push_back( { world_position, tint } );
+				for( const float value : parameters )
+					m_data.push_back( { value } );
+			}
+
+			template< typename t_shape >
+				requires is_figure_trait< typename t_shape::descriptor >
+			auto write(
+				 const loader& figure_loader
+				,const t_shape& shape
+				,const color& tint
+			) -> void
+			{
+				write< typename t_shape::descriptor >(
+					 figure_loader
+					,shape.position( )
+					,tint
+					,shape.parameters( )
+				);
+			}
+
+			auto flush( ) const noexcept -> void
+			{
+				m_entries.flush( );
+				m_base.flush( );
+				m_data.flush( );
+			}
+
+			auto entries_id( ) const noexcept -> GLuint { return m_entries.id( ); }
+			auto base_id( ) const noexcept -> GLuint { return m_base.id( ); }
+			auto data_id( ) const noexcept -> GLuint { return m_data.id( ); }
+
+		private:
+			shader::storage_buffer< payload::entry >	m_entries;
+			shader::storage_buffer< payload::base >		m_base;
+			shader::storage_buffer< payload::data >		m_data;
+		};
+
+		static auto declaration_block( const loader::table::value_type& source_entry ) -> const string& { return source_entry.second.m_declarations; }
+
+		//	all per-type struct and ssbo constructor declarations emitted before main
+		static auto declarations( const loader& figure_loader, const size_t marker_line ) -> string
+		{
+			return	restored_diagnostics(
+				string( figure_loader.figures( )
+					|	transform( declaration_block )
+					|	join_with( string_view{ "\n\n" } )
+					|	to )
+				,marker_line
+			);
 		}
 
-		//	one dispatch case inlining a loaded figure block on the shared dispatcher scope
+		//	one dispatch case constructing figure_item and inlining its evaluator block
 		static auto dispatch_case( const loader::table::value_type& source_entry ) -> string
 		{
-			return	"\t\tcase " + to_string( source_entry.second.m_type_id )
-				+ "u: " + block( source_entry.second.m_source )
-				+ "\n\t\tbreak;";
+			const auto& [ name, item ] = source_entry;
+			return	"\t\t\tcase " + to_string( item.m_type_id ) + "u:\n"
+				+ "\t\t\t{\n"
+				+ "\t\t\t\t" + name + " figure_item = ssbo_" + name + "( entry.offset );\n"
+				+ item.m_evaluator
+				+ "\n\t\t\t}\n"
+				+ "\t\t\tbreak;";
 		}
 
 		//	integer switch dispatching on the type id assigned by the loader
 		static auto dispatch( const loader& figure_loader, const size_t marker_line ) -> string
 		{
 			return	restored_diagnostics(
-				 "\tswitch( uint( figure_item.type_id ) )\n\t{\n"
+				 "\t\tswitch( entry.type_id )\n\t\t{\n"
 				+ string( figure_loader.figures( )
 					|	transform( dispatch_case )
 					|	join_with( string_view{ "\n" } )
 					|	to )
-				+ "\n\t}"
+				+ "\n\t\t}"
 				,marker_line
 			);
 		}
@@ -330,42 +454,6 @@ namespace demo {
 				for( const string_view name : array{ evaluator_identifier< remove_cvref_t< decltype( descriptor ) > >( )... } )
 					ensure( contains( figure_loader.figures( ), string( name ) ), "missing figure evaluator: " + string( name ) );
 			} );
-		}
-
-		//	write one payload inside its shared parameter slot budget
-		template< is_figure_trait t_trait >
-		static auto write(
-			 payload<>& item
-			,const loader& figure_loader
-			,const position& world_position
-			,const color& tint
-			,const array< float, t_trait::m_parameter_count >& parameters
-		) -> void
-		{
-			item.m_position = world_position;
-			item.m_type_id = figure_loader[ evaluator_identifier< t_trait >( ) ].m_type_id;
-			item.m_color = tint;
-			item.m_parameters.fill( 0.0f );
-			copy( parameters, item.m_parameters.begin( ) );
-		}
-
-		//	write one payload from a cpu shape carrying a trait
-		template< typename t_shape >
-			requires is_figure_trait< typename t_shape::descriptor >
-		static auto write(
-			 payload<>& item
-			,const loader& figure_loader
-			,const t_shape& shape
-			,const color& tint
-		) -> void
-		{
-			write< typename t_shape::descriptor >(
-				 item
-				,figure_loader
-				,shape.position( )
-				,tint
-				,shape.parameters( )
-			);
 		}
 	};
 
@@ -419,7 +507,7 @@ namespace demo {
 	class triangle : public vertex_shape< 3 >
 	{
 	public:
-		using	descriptor	=	::demo::figure::trait::triangle;
+		using	descriptor	=	figure::trait::triangle;
 		using	vertex_shape< 3 >::vertex_shape;
 
 		auto normal( ) const noexcept -> direction
@@ -463,37 +551,55 @@ namespace demo {
 	};
 
 
-	//	compile-time validation of the shared payload capacity for every registered figure
-	static_assert(
-		 figure::map_traits( parameter::fits )
-		,"figure parameter count exceeds the shared payload capacity"
-	);
-
-
 	//	fragment template copy with every placeholder replaced by its generated content
-	auto assemble_fragment( const string& fragment_template, const figure::loader& loader ) -> string
+	auto assemble_fragment(
+		 const string& fragment_template
+		,const figure::loader& loader
+		,const map< string, string >& binding_values
+	) -> string
 	{
+		static constexpr string_view declarations_name{ "figure-declarations" };
+		static constexpr string_view dispatch_name{ "figure-dispatch" };
 		const placeholder fragment( fragment_template );
-		const map< string, string > generated{
-			 { "figure-parameter-capacity", "#define figure_parameter_capacity " + to_string( parameter::capacity ) }
-			,{ string( dispatch_name ), figure::dispatch( loader, line_number_at( fragment_template, fragment.marker( dispatch_name ) ) ) }
-		};
+		map< string, string > generated = binding_values;
+		generated.emplace(
+			 string( declarations_name )
+			,figure::declarations(
+				 loader
+				,line_number_at( fragment_template, fragment.marker( declarations_name ) )
+			)
+		);
+		generated.emplace(
+			 string( dispatch_name )
+			,figure::dispatch(
+				 loader
+				,line_number_at( fragment_template, fragment.marker( dispatch_name ) )
+			)
+		);
 		return	fragment.apply( generated );
 	}
 
 
 	//	every glsl section compiled in memory with figure evaluators from the figure loader
-	auto compile_shaders( const figure::loader& loader ) -> shader::table
+	auto compile_shaders(
+		 const figure::loader& loader
+		,const map< string, string >& binding_values
+	) -> shader::table
 	{
 		__using( ::sak::meta::, name_of )
+		using enum shader::type;
 		figure::ensure_sources( loader );
 
 		const text_file template_file( string( shader_directory ) + "/figures.glsl" );
 		ensure( template_file.exists( ), "unable to read shader file: " + template_file.path( ).string( ) );
 
-		const string fragment_name( name_of( shader::type::fragment ) );
+		const string fragment_name( name_of( fragment ) );
 		auto sections = shader::split_sections( template_file.content( ) );
-		sections.at( fragment_name ) = assemble_fragment( sections.at( fragment_name ), loader );
+		sections.at( fragment_name ) = assemble_fragment(
+			 sections.at( fragment_name )
+			,loader
+			,binding_values
+		);
 		return	shader::compile( sections );
 	}
 
@@ -532,23 +638,25 @@ namespace demo {
 			:m_application( )
 			,m_window( "glsl figures", { opengl, resizable } )
 			,m_context( m_window )
-			,m_environment( 0, { 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f )
-			,m_camera( 1, 2.0f, 1.5f )
-			,m_instances( 2, 2 )
+			,m_environment( { 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f )
+			,m_camera( 2.0f, 1.5f )
+			,m_figures( )
 			,m_vertex_array( )
 			,m_loader( )
-			,m_shaders( compile_shaders( m_loader ) )
+			,m_shaders( compile_shaders( m_loader, binding_placeholders( ) ) )
 			,m_shader_program( m_shaders | values )
 			,m_window_handler( make_shared< window_handler >( *this ) )
 		{
+			verify_bindings( );
+			sync_bindings( );
+
 			m_vertex_array.bind( );
 			m_shader_program.use( );
 
 			m_camera.view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
 
-			figure::write< figure::trait::sphere >(
-				 m_instances[ 0 ]
-				,m_loader
+			m_figures.write< figure::trait::sphere >(
+				 m_loader
 				,{ -1.00f, 0.0f, 1.0f }
 				,{ 1.0f, 0.0f, 0.0f, 1.0f }
 				,{ 0.40f }
@@ -560,13 +668,14 @@ namespace demo {
 			} };
 			blue_triangle.position( { 0.00f, 0.0f, 1.0f } );
 			blue_triangle.normal( { 0.35f, 0.25f, -1.0f } );
-			figure::write( m_instances[ 1 ], m_loader, blue_triangle, { 0.0f, 0.0f, 1.0f, 1.0f } );
+			m_figures.write( m_loader, blue_triangle, { 0.0f, 0.0f, 1.0f, 1.0f } );
 
 			m_environment.flush( );
 			m_camera.flush( );
-			m_instances.flush( );
+			m_figures.flush( );
+			sync_bindings( );
 
-			m_window_handler->pixel_resize( m_window.pixel_size( ) );
+			( *m_window_handler ).pixel_resize( m_window.pixel_size( ) );
 		}
 
 		auto run( ) -> void
@@ -601,12 +710,98 @@ namespace demo {
 			float		m_value;
 		};
 
+		struct storage_slot
+		{
+			string_view	m_placeholder;
+			string_view	m_block_name;
+			GLuint ( * m_buffer_id )( const demo_logic& ) noexcept;
+		};
+
 		static constexpr array< key_movement, 4 > m_bindings{ {
 			 { SDLK_W, 1, 1.0f }
 			,{ SDLK_S, 1, -1.0f }
 			,{ SDLK_A, 0, -1.0f }
 			,{ SDLK_D, 0, 1.0f }
 		} };
+
+		application	m_application;
+		window		m_window;
+		context		m_context;
+		environment	m_environment;
+		camera		m_camera;
+		figure::storage	m_figures;
+
+		static constexpr array< storage_slot, 5 > m_storage_slots{ {
+			{
+				 "binding-environment"
+				,"environment_buffer"
+				,[ ]( const demo_logic& owner ) noexcept { return owner.m_environment.buffer_id( ); }
+			}
+			,{
+				 "binding-camera"
+				,"camera_buffer"
+				,[ ]( const demo_logic& owner ) noexcept { return owner.m_camera.buffer_id( ); }
+			}
+			,{
+				 "binding-figure-entry"
+				,"figure_entry_buffer"
+				,[ ]( const demo_logic& owner ) noexcept { return owner.m_figures.entries_id( ); }
+			}
+			,{
+				 "binding-figure-base"
+				,"figure_base_buffer"
+				,[ ]( const demo_logic& owner ) noexcept { return owner.m_figures.base_id( ); }
+			}
+			,{
+				 "binding-figure-data"
+				,"figure_data_buffer"
+				,[ ]( const demo_logic& owner ) noexcept { return owner.m_figures.data_id( ); }
+			}
+		} };
+		static_assert( m_storage_slots.size( ) <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
+
+		vertex_array	m_vertex_array;
+		figure::loader	m_loader;
+		shader::table	m_shaders;
+		program	m_shader_program;
+		array< GLuint, m_storage_slots.size( ) >	m_bound_ids{ };
+		fps		m_frame_limiter{ 60 };
+		velocity	m_velocity{ };
+		shared_ptr< window_handler >	m_window_handler;
+
+		static auto binding_placeholders( ) -> map< string, string >
+		{
+			map< string, string > values;
+			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
+				values.emplace( string( slot.m_placeholder ), to_string( index ) );
+			return	values;
+		}
+
+		auto verify_bindings( ) const -> void
+		{
+			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
+				ensure(
+					 m_shader_program.storage_binding( string( slot.m_block_name ) ) == static_cast< GLuint >( index )
+					,"unexpected storage binding for: " + string( slot.m_block_name )
+				);
+		}
+
+		auto sync_bindings( ) noexcept -> void
+		{
+			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
+			{
+				const GLuint current_id = slot.m_buffer_id( *this );
+				if( m_bound_ids[ index ] not_eq current_id )
+				{
+					gl_bind_buffer_base(
+						 GL_SHADER_STORAGE_BUFFER
+						,static_cast< GLuint >( index )
+						,current_id
+					);
+					m_bound_ids[ index ] = current_id;
+				}
+			}
+		}
 
 		auto update( const float delta_seconds ) -> void
 		{
@@ -615,21 +810,6 @@ namespace demo {
 			m_camera.move( m_velocity, delta_seconds );
 			m_camera.flush( );
 		}
-
-		application	m_application;
-		window		m_window;
-		context		m_context;
-		environment	m_environment;
-		camera		m_camera;
-		using	ssbo	=	shader::storage_buffer< figure::payload<> >;
-		ssbo	m_instances;
-		vertex_array	m_vertex_array;
-		figure::loader	m_loader;
-		shader::table	m_shaders;
-		program	m_shader_program;
-		fps		m_frame_limiter{ 60 };
-		velocity	m_velocity{ };
-		shared_ptr< window_handler >	m_window_handler;
 	};
 
 

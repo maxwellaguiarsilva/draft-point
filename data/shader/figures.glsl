@@ -14,9 +14,11 @@ void main( ) { gl_Position = vec4( vertices[ gl_VertexID ], 0.0, 1.0 ); }
 //	fragment-shader
 #version 460 core
 
-layout( std430, binding = 0 ) readonly buffer environment_buffer { uint count; uint stride; float data[]; } environment_ssbo;
-layout( std430, binding = 1 ) readonly buffer camera_buffer { uint count; uint stride; float data[]; } camera_ssbo;
-layout( std430, binding = 2 ) readonly buffer figure_buffer { uint count; uint stride; float data[]; } figure_ssbo;
+layout( std430, binding = {{binding-environment}} ) readonly buffer environment_buffer { uint count; uint stride; float data[]; } environment_ssbo;
+layout( std430, binding = {{binding-camera}} ) readonly buffer camera_buffer { uint count; uint stride; float data[]; } camera_ssbo;
+layout( std430, binding = {{binding-figure-entry}} ) readonly buffer figure_entry_buffer { uint count; uint stride; uint data[]; } figure_entry_ssbo;
+layout( std430, binding = {{binding-figure-base}} ) readonly buffer figure_base_buffer { uint count; uint stride; float data[]; } figure_base_ssbo;
+layout( std430, binding = {{binding-figure-data}} ) readonly buffer figure_data_buffer { uint count; uint stride; float data[]; } figure_data_ssbo;
 
 out vec4 final_color;
 
@@ -68,25 +70,19 @@ camera ssbo_camera( uint index )
 	);
 }
 
-{{figure-parameter-capacity}}
-struct figure
+struct figure_entry
 {
-	vec3	position;
-	float	type_id;
-	vec4	color;
-	float	parameters[ figure_parameter_capacity ];
+	uint	type_id;
+	uint	offset;
 };
 
-figure ssbo_figure( uint index )
+figure_entry ssbo_figure_entry( uint index )
 {
-	uint	base_index = index * figure_ssbo.stride;
-	figure	figure_item;
-	figure_item.position = vec3_from( figure_ssbo.data, base_index + 0u );
-	figure_item.type_id = figure_ssbo.data[ base_index + 3u ];
-	figure_item.color = vec4_from( figure_ssbo.data, base_index + 4u );
-	for( uint slot = 0u; slot < figure_parameter_capacity; ++slot )
-		figure_item.parameters[ slot ] = figure_ssbo.data[ base_index + 8u + slot ];
-	return	figure_item;
+	uint	base_index = index * figure_entry_ssbo.stride;
+	return	figure_entry(
+		 figure_entry_ssbo.data[ base_index + 0u ]
+		,figure_entry_ssbo.data[ base_index + 1u ]
+	);
 }
 
 //	horizontal reductions and cyclic shifts isolated in the fragment template prelude
@@ -106,17 +102,7 @@ struct hit_result
 //	the single miss outcome shared by every figure and by the dispatcher
 hit_result no_hit( ) { return hit_result( false, -1.0, vec3( 0.0 ) ); }
 
-hit_result dispatch_figure( vec3 ray_origin, vec3 direction, figure figure_item )
-{
-	hit_result	result = no_hit( );
-//	every inlined figure block assumes the figure center lies ahead of the camera, writes result and reads local_center and along from this scope
-	vec3	local_center = figure_item.position - ray_origin;
-	float	along = dot( local_center, direction );
-	if( along <= 0.0 )
-		return	result;
-{{figure-dispatch}}
-	return	result;
-}
+{{figure-declarations}}
 
 void main( )
 {
@@ -129,15 +115,23 @@ void main( )
 	hit_result	best_hit = no_hit( );
 	vec4	best_color = s_environment.background_color;
 
-	for( uint index = 0u; index < figure_ssbo.count; ++index )
+	for( uint index = 0u; index < figure_entry_ssbo.count; ++index )
 	{
-		figure	figure_item = ssbo_figure( index );
-		hit_result	candidate = dispatch_figure( s_camera.position, direction, figure_item );
-		if( candidate.hit && candidate.hit_distance > 0.0 && candidate.hit_distance < best_distance )
+		figure_entry	entry = ssbo_figure_entry( index );
+		uint	base_index = index * figure_base_ssbo.stride;
+		vec3	position = vec3_from( figure_base_ssbo.data, base_index + 0u );
+		vec4	color = vec4_from( figure_base_ssbo.data, base_index + 3u );
+		vec3	local_center = position - s_camera.position;
+		float	along = dot( local_center, direction );
+		if( along <= 0.0 )
+			continue;
+		hit_result	result = no_hit( );
+{{figure-dispatch}}
+		if( result.hit && result.hit_distance > 0.0 && result.hit_distance < best_distance )
 		{
-			best_distance = candidate.hit_distance;
-			best_hit = candidate;
-			best_color = figure_item.color;
+			best_distance = result.hit_distance;
+			best_hit = result;
+			best_color = color;
 		}
 	}
 

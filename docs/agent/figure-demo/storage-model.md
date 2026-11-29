@@ -35,7 +35,7 @@ The order of the list is free; the position it gives each pair is the mapping.
 - The pipeline owns the list, because it is the only object that knows both the program and the buffers.
 - The list is complete before the shader is assembled and before the buffers are created.
 - The assembler projects each position into the GLSL, in place of the binding qualifier of the block.
-- The pipeline projects each position into the context by binding the buffer with `glBindBufferBase`.
+- The pipeline projects each position into the context by binding the buffer with `glBindBufferBase`, and rebinds the same position whenever the backing buffer object is replaced by reallocation or future double buffering.
 - Distinct numbers come from the list itself: two pairs cannot share a position, so the link rule holds by construction.
 - A `static_assert` bounds the list to the minimum capacity guaranteed by the specification.
 - After the link, `glGetProgramResourceiv` with `GL_BUFFER_BINDING` confirms that each block carries the position of its pair.
@@ -66,9 +66,17 @@ Data arena, the per-type tail addressed by the entry offset:
 | `sphere` | `radius` | 1 |
 | `triangle` | `corner_0`, `corner_1`, `corner_2`, `normal` | 12 |
 
+- The entry locates its base record by its own position: the entry at index `i` reads `base[ i ]`, so the entry carries no base address and the two buffers are written in lockstep.
 - The base record is packed as 7 floats and every read goes through `vec3_from` and `vec4_from` over `float data[]`.
 - A GLSL struct with `vec3` and `vec4` members occupies 32 bytes under std430, so the record is declared as a flat float block with the `stride` header.
 - The data arena holds the tail only; the position and the color belong to the base record, so a per-type struct declares only the fields of its own type.
+
+## Buffer Sizing
+
+- `storage_buffer` starts with a reasonable initial capacity to avoid early reallocations and rebinds, and tracks active `count` separately from `capacity`.
+- `flush( )` updates `ssbo_header.m_count` and uploads the active payload range.
+- When an append or write exceeds `capacity`, `storage_buffer` doubles its capacity (like `std::vector`), allocates a new immutable `glNamedBufferStorage` object, copies or writes the active contents, replaces the previous GL buffer object, and triggers a slot rebind at the pipeline-owned index.
+- Replacing a buffer object and rebinding its slot is a first-class lifecycle operation, also supporting future double buffering where data buffers swap without growing.
 
 ## Generated Shape
 
@@ -119,7 +127,7 @@ void main( )
 			}
 			break;
 		}
-		if( result.hit and result.hit_distance < best_distance )
+		if( result.hit and result.hit_distance > 0.0 and result.hit_distance < best_distance )
 		{
 			best_distance = result.hit_distance;
 			best_hit = result;
@@ -138,33 +146,23 @@ The per-type function constructs the struct. The algorithm of the figure is inli
 | `result` | `hit_result` | declared before the switch, initialized with `no_hit( )` |
 | `figure_item` | per-type struct | constructed inside its own case |
 | `direction` | `vec3` | declared by `main` |
-| `ray_origin` | `vec3` | declared by `main` |
 | `local_center` | `vec3` | prelude, from the base record |
 | `along` | `float` | prelude, from the base record |
 
+- Each file under `data/shader/figures/*.glsl` holds two regions separated by a region marker: a declarations region (the per-type `struct` and its `ssbo_<name>( uint offset )` constructor, emitted before `main( )`) and an evaluation block `{ ... }` (inlined inside its own `case`).
 - The block reaches its closing brace as its only exit; the enclosing case breaks.
 - The block reports a hit by writing `result = hit_result( true, hit_distance, hit_normal )` and reports a miss by leaving `result` at `no_hit( )`.
 - The block reads its per-type values through the named fields of its own struct, as `figure_item.radius` or `figure_item.corner_0`.
 - The struct name is the figure name alone, matching the file stem and the reflected trait identifier.
-- The prelude is computed once before the switch, from the base record, so it carries no knowledge of the figure type.
-
-## Open Decisions
-
-| # | Decision | Options |
-|---|---|---|
-| D1 | home of each per-type struct and its constructor, which cannot be declared inside the switch | A: the figure file carries struct, constructor and block with a region marker · B: field descriptor in C++ · C: struct emitted by the template |
-| D2 | how the base record is found | implicit `base[ i ]` in lockstep with the entry · explicit `entry.base` field |
-| D3 | guard of the prelude, which runs inside the loop | `continue` before the switch · `break` inside each case |
-| D4 | sizing of the entry, base and data buffers | `reserve` in `storage_buffer` · growth with reallocation · scene budget declared by the pipeline |
-
-Decision D1 blocks the figure file format and, through it, the loader and the assembler.
+- The prelude and its `along <= 0.0` `continue` guard run once before the switch, from the base record, so they carry no knowledge of the figure type.
 
 ## Impact
 
 | File | Content |
 |---|---|
-| `include/sak/opengl/shader.hpp` | `storage_buffer` exposes the identifier that the pipeline binds |
-| `source/figures_demo.cpp` | `figure` holds the traits and the loader of the evaluator sources, the assembler emits struct, constructor and case, and `demo_logic` owns the ordered list of block and buffer pairs, the entry, base and data buffers, and the bind of each buffer at the position of its pair |
-| `data/shader/figures.glsl` | one entry block, one base block and one data block, each declaring its binding through a placeholder, with a construct-and-inline case per figure type |
-| `data/shader/figures/*.glsl` | named fields plus the struct and constructor region defined by D1 |
-| `data/shader/figures/README.md` | the block contract with the new scope, the named fields and the base-and-offset addressing |
+| `include/sak/opengl/program.hpp` | `program` provides the block binding query used to verify linked bindings |
+| `include/sak/opengl/shader.hpp` | `storage_buffer` exposes its identifier (`id( )`), separates active `count` from `capacity`, updates `ssbo_header.m_count` on `flush( )`, starts with an initial capacity, and grows by doubling capacity into a new immutable GL buffer |
+| `source/figures_demo.cpp` | `figure` holds the traits, loader and two-region extraction from evaluator files; the assembler injects per-type declarations before `main( )` and dispatch cases inside `main( )`; `demo_logic` owns the ordered list of block and buffer pairs, the `entries`, `base` and `data` buffers, and binds (and rebinds on reallocation) each buffer at its pair's position |
+| `data/shader/figures.glsl` | one entry block, one base block and one data block, each declaring its binding through a placeholder, plus a declarations placeholder before `main( )` and a construct-and-inline case per figure type inside `main( )` |
+| `data/shader/figures/*.glsl` | per-type `struct`, `ssbo_<name>` constructor and evaluation block separated by a region marker, reading named fields from `figure_item` |
+| `data/shader/figures/README.md` | the two-region file contract with the updated scope, named fields and base-and-offset addressing |

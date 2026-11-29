@@ -10,7 +10,7 @@ This directory documents the figures demo declared in `source/figures_demo.cpp`,
 
 ## Nodes
 
-- **[Design direction](design-direction.md):** Tone, criterion and open questions that govern the work on the figures demo.
+- **[Design direction](design-direction.md):** Tone, criterion and covered SSBO use spectrum that govern the work on the figures demo.
 - **[Storage model](storage-model.md):** Consolidated design for the ownership of the storage buffer binding indices and for the entry, base and data figure layout.
 - **[Request log](log.md):** Laconic record of every request made for this subject, each one carrying a one-word status.
 
@@ -23,3 +23,8 @@ This directory documents the figures demo declared in `source/figures_demo.cpp`,
 - The status word is one of `pending`, `doing`, `done`, `blocked`, or `dropped`.
 - An entry is updated rather than duplicated when its request advances, so the log holds one bullet per request.
 - The log is not a plan, an analysis, or a justification; it holds the request and the status word only.
+
+## Open decisions contract
+
+- An open decision row exists only while the document body genuinely leaves multiple viable paths undecided.
+- Every option listed in an open decision remains aligned with the rest of the document until that decision is closed, and is removed together with any superseded text once resolved.

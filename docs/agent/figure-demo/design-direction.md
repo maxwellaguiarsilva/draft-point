@@ -27,9 +27,11 @@ Tone and context that govern the work on the figures demo.
 - The direction here is the smallest contract that still covers the use spectrum of the resource.
 - An architecture repeated from an existing codebase adds no information to the project.
 
-## Open Questions
+## Covered SSBO Use Spectrum
 
-- Which use spectrum of a shader storage buffer must the design cover?
+- Dynamic runtime growth via capacity doubling into a new immutable `glNamedBufferStorage` allocation (analogous to `std::vector`), starting from a reasonable initial capacity to minimize early reallocations and rebinds.
+- Future double buffering for data updates without size growth, where buffers swap across frames on the same context slot.
+- Rebinding a context slot via `glBindBufferBase` when the backing GL buffer identifier changes is a normal lifecycle operation at the pipeline-owned binding index.
 
 ## Form of an Answer
 

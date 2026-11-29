@@ -15,3 +15,9 @@
 - Confirm the storage model document leaves no doubt about the decided items — done
 - Record the design direction that governs the figures demo — done
 - Document the binding ownership model — done
+- Locate the base record implicitly by the entry position — done
+- Clean up contradictory and stale items from the figure-demo documentation — done
+- Present the remaining real decisions required to continue the work — done
+- Place per-type structs and constructors inside each figure GLSL file with region markers — done
+- Grow storage buffers by doubling capacity with reallocation and slot rebinding, covering future double buffering — done
+- Implement the storage model and binding design across the codebase and shaders — done
