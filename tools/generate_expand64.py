@@ -18,7 +18,7 @@ project_root = Path( __file__ ).resolve( ).parent.parent
 family_list = [
     {
          "name": "using"
-        ,"file_path": "include/sak/expand64/using_namespace.hpp"
+        ,"file_path": "include/sak/macro/expand64/using_namespace.hpp"
         ,"name_params": "p, a"
         ,"name_body": "using\tp a;"
         ,"chain_params": "p, a, ..."
@@ -29,7 +29,7 @@ family_list = [
     }
     ,{
          "name": "using_inline"
-        ,"file_path": "include/sak/expand64/using_inline.hpp"
+        ,"file_path": "include/sak/macro/expand64/using_inline.hpp"
         ,"name_params": "p, a"
         ,"name_body": "inline constexpr auto& a = p a;"
         ,"chain_params": "p, a, ..."
@@ -40,7 +40,7 @@ family_list = [
     }
     ,{
          "name": "using_static"
-        ,"file_path": "include/sak/expand64/using_static.hpp"
+        ,"file_path": "include/sak/macro/expand64/using_static.hpp"
         ,"name_params": "p, a"
         ,"name_body": "static constexpr auto& a = p a;"
         ,"chain_params": "p, a, ..."
@@ -51,7 +51,7 @@ family_list = [
     }
     ,{
          "name": "using_constexpr"
-        ,"file_path": "include/sak/expand64/using_constexpr.hpp"
+        ,"file_path": "include/sak/macro/expand64/using_constexpr.hpp"
         ,"name_params": "p, a"
         ,"name_body": "constexpr auto& a = p a;"
         ,"chain_params": "p, a, ..."
@@ -62,7 +62,7 @@ family_list = [
     }
     ,{
          "name": "use_macro"
-        ,"file_path": "include/sak/expand64/using_macro.hpp"
+        ,"file_path": "include/sak/macro/expand64/using_macro.hpp"
         ,"name_params": "a_macro, a_args"
         ,"name_body": "a_macro a_args"
         ,"chain_params": "a_macro, a_args, ..."
@@ -73,7 +73,7 @@ family_list = [
     }
     ,{
          "name": "use_macro_list"
-        ,"file_path": "include/sak/expand64/using_macro_list.hpp"
+        ,"file_path": "include/sak/macro/expand64/using_macro_list.hpp"
         ,"name_params": "a_args, a_macro"
         ,"name_body": "__use_macro( a_macro, __use_macro_list_unpack a_args )"
         ,"chain_params": "a_args, a_macro, ..."
@@ -84,7 +84,7 @@ family_list = [
     }
     ,{
          "name": "using_alias"
-        ,"file_path": "include/sak/expand64/using_alias.hpp"
+        ,"file_path": "include/sak/macro/expand64/using_alias.hpp"
         ,"name_params": "p, a"
         ,"name_body": "using\ta = p a;"
         ,"chain_params": "p, a, ..."

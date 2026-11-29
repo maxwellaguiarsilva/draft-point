@@ -56,25 +56,21 @@ namespace demo {
 	public:
 		environment(
 			 const GLuint binding
-			,const color& background_color
+			,const color& background
 			,const float ambient
 			,const float volume
-		)
-			:m_buffer( 1, binding )
-		{
-			m_buffer[ 0 ] = { background_color, ambient, volume, { } };
-		}
+		)	:m_buffer( 1, binding )
+		{ m_buffer[ 0 ] = { background, ambient, volume, { } }; }
 
 		//	half of the screen size in pixels
 		auto screen_size( const planar_point& value ) noexcept -> void { m_buffer[ 0 ].m_half_screen_size = value / 2.0f; }
-
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
 
 	private:
 		//	scene-wide values, transferred as flat floats and assembled manually on the gpu
 		struct payload
 		{
-			color	m_background_color;
+			color	m_background;
 			float	m_ambient;
 			float	m_volume;
 			planar_point	m_half_screen_size;
@@ -117,11 +113,7 @@ namespace demo {
 		{
 			auto& slot = m_buffer[ 0 ];
 			slot.m_position += *fold_left_first(
-				 zip_transform(
-					 multiplies
-					,array{ slot.m_right, slot.m_forward, slot.m_up }
-					,local
-				)
+				 zip_transform( multiplies, array{ slot.m_right, slot.m_forward, slot.m_up }, local )
 				,plus
 			) * ( m_speed * delta_seconds );
 		}
@@ -129,9 +121,6 @@ namespace demo {
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
 
 	private:
-		auto pixel_scale( ) const noexcept -> float { return m_pixel_scale; }
-		auto pixel_scale( const float value ) noexcept -> void { m_pixel_scale = value; }
-
 		//	world-space pixel vectors derived from the orientation basis and the pixel scale
 		auto update_pixel_vectors( ) noexcept -> void
 		{
@@ -158,6 +147,7 @@ namespace demo {
 		const float	m_focal;
 		const float	m_speed;
 		float		m_pixel_scale{ 0.0f };
+		__getter_setter( pixel_scale );
 	};
 
 
