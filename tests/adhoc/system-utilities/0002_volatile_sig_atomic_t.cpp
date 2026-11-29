@@ -54,11 +54,7 @@ void setup_signal_handler( )
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::sak::
-		,exit_success
-		,exit_failure
-		,ensure
-	)
+	__using( ::sak::, ensure )
 	__using( ::std::
 		,vector
 		,println

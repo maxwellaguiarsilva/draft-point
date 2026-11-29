@@ -15,7 +15,6 @@ __using( ::std::
 	,println
 	,format
 	,exception
-	,runtime_error
 )
 __using( ::sak::pattern::, dispatcher )
 
@@ -60,10 +59,7 @@ void handle_error( const button_error& failed_list )
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::sak::
-		,exit_success
-		,ensure
-	)
+	__using( ::sak::, ensure )
 	__using( ::std::
 		,vector
 		,println

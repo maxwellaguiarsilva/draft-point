@@ -280,7 +280,6 @@ Wiring observers in `main` through the `listeners( )` registry:
 ```cpp
 auto main( ) -> int
 {
-	__using( ::sak::, exit_success )
 	__using( ::sak::sdl3::, application, window )
 	__using( ::std::, make_shared )
 

@@ -15,7 +15,7 @@
 namespace game {
 
 
-__using( ::std::, shared_ptr, string, function )
+__using( ::std::, shared_ptr, function )
 __using( ::sak::, byte )
 __using( ::sak::pattern::, listener_registry )
 

@@ -13,7 +13,6 @@
 
 auto main( const int /*argument_count*/, const char* /*argument_values*/[ ] ) -> int
 {
-	__using( ::sak::, exit_success, exit_failure )
 	__using( ::std::
 		,println
 		,exception

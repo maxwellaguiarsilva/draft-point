@@ -655,10 +655,8 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 	__using( ::std::
 		,make_shared
 		,println
-		,runtime_error
 		,vector
 	)
-	__using( ::sak::, exit_success, exit_failure )
 	__using( ::sak::ranges::, contains )
 	__using( ::demo::, demo_logic )
 
