@@ -11,7 +11,6 @@
 auto main( const int /*argument_count*/, const char* /*argument_values*/[ ] ) -> int
 {
 	__using( ::std::, exception, println )
-	__using( ::sak::, ensure )
 
 	try
 	{

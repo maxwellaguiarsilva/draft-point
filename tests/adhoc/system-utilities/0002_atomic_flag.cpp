@@ -13,7 +13,6 @@
 
 
 __using( ::std::, println, atomic_flag )
-__using( ::sak::, ensure )
 
 
 atomic_flag flag_window_changed;
@@ -37,7 +36,6 @@ void signal_handler( int signal_number )
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::sak::, ensure )
 	__using( ::std::
 		,vector
 		,println

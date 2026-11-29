@@ -13,7 +13,6 @@
 
 
 __using( ::std::, println )
-__using( ::sak::, ensure )
 
 
 //	gets and prints the current terminal size ( rows and columns )
@@ -28,7 +27,6 @@ void print_terminal_size( )
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::sak::, ensure )
 	__using( ::std::
 		,vector
 		,println

@@ -37,7 +37,7 @@ __using( ::sak::ranges::
 
 __using_inline( geometry::, left, top )
 __using_static( geometry::, zero )
-__using( ::sak::, ensure, format, is_inside_of )
+__using( ::sak::, format, is_inside_of )
 __using( ::sak::pattern::, operator| )
 using	text_style	=	::tui::terminal::text_style;
 using	enum	text_style;

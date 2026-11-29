@@ -59,7 +59,6 @@ void handle_error( const button_error& failed_list )
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::sak::, ensure )
 	__using( ::std::
 		,vector
 		,println

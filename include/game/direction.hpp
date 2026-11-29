@@ -15,7 +15,6 @@
 namespace game {
 
 
-
 enum class direction
 {
 	 up	=	0

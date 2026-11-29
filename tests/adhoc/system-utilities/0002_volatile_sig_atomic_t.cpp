@@ -12,7 +12,6 @@
 
 
 __using( ::std::, println )
-__using( ::sak::, ensure )
 
 
 //	needs to be `volatile` to be `signal_thread_safe`
@@ -54,7 +53,6 @@ void setup_signal_handler( )
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::sak::, ensure )
 	__using( ::std::
 		,vector
 		,println

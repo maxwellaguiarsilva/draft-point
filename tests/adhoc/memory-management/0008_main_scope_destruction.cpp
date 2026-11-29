@@ -15,7 +15,6 @@ __using( ::std::
 	,atexit
 	,exit
 )
-__using( ::sak::, ensure )
 
 
 //	the event log lets each simulation register construction, destruction and context shutdown in order
@@ -100,7 +99,6 @@ auto child_status( const string& program_path, const string& mode ) -> int { ret
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::sak::, ensure )
 	__using( ::std::views::, join_with )
 	__using( ::std::ranges::, to )
 	__using( ::std::, vector, println, exception )

@@ -27,16 +27,16 @@ namespace demo {
 		,array
 		,bind_back
 		,convertible_to
-		,enable_shared_from_this
+		,make_shared
 		,map
 		,pair
 		,remove_cvref_t
+		,shared_ptr
 		,size_t
 		,string_view
 		,to_string
 		,tuple
 	)
-	__using( ::sak::, ensure )
 	__using( ::sak::fso::, text_file )
 	__using( ::sak::math::, absolute, arccosine, clamp, cross, dot, min, minus, multiplies, normalize, plus, rotate )
 	__using( ::sak::opengl::, program, shader, vertex_array )
@@ -509,10 +509,34 @@ namespace demo {
 	}
 
 
-	class demo_logic final : public window::listener, public enable_shared_from_this< demo_logic >
+	class demo_logic;
+
+
+	//	window events forwarded through a full private view of the demo
+	class window_handler final : public window::listener
 	{
 	public:
 		using	geometry	=	::sak::g2i;
+
+		explicit window_handler( demo_logic& owner ) noexcept
+			:m_owner( owner )
+		{ }
+
+		void pixel_resize( const geometry::size& new_size ) override;
+		void key_down( const SDL_KeyboardEvent& event ) override;
+		void key_up( const SDL_KeyboardEvent& event ) override;
+		void focus_lost( ) override;
+
+	private:
+		demo_logic&	m_owner;
+	};
+
+
+	class demo_logic final
+	{
+		friend class window_handler;
+
+	public:
 		using	enum	window::flag;
 
 		demo_logic( )
@@ -526,6 +550,7 @@ namespace demo {
 			,m_loader( )
 			,m_shaders( compile_shaders( m_loader ) )
 			,m_shader_program( m_shaders | values )
+			,m_window_handler( make_shared< window_handler >( *this ) )
 		{
 			m_vertex_array.bind( );
 			m_shader_program.use( );
@@ -552,13 +577,13 @@ namespace demo {
 			m_camera.flush( );
 			m_instances.flush( );
 
-			pixel_resize( m_window.pixel_size( ) );
+			m_window_handler->pixel_resize( m_window.pixel_size( ) );
 		}
 
 		auto run( ) -> void
 		{
 			__using( ::std::chrono::, duration, high_resolution_clock )
-			m_window.listeners( ) += shared_from_this( );
+			m_window.listeners( ) += m_window_handler;
 
 			m_frame_limiter.compute( );
 			auto last_time = high_resolution_clock::now( );
@@ -575,35 +600,6 @@ namespace demo {
 				m_frame_limiter.compute( );
 			} );
 		}
-
-		void pixel_resize( const geometry::size& new_size ) override
-		{
-			const auto screen_size = planar_point{ new_size };
-			m_environment.screen_size( screen_size );
-			m_environment.flush( );
-
-			m_camera.viewport( screen_size );
-			m_camera.flush( );
-		}
-
-		void key_down( const SDL_KeyboardEvent& event ) override
-		{
-			if( event.key == SDLK_ESCAPE )
-				m_application.quit( );
-			else if( event.key == SDLK_F11 and not event.repeat )
-				m_window.toggle_fullscreen( );
-			else if( const auto found = find( m_bindings, event.key, &key_movement::m_key ); found not_eq m_bindings.end( ) )
-				m_velocity[ found->m_axis ] = found->m_value;
-		}
-
-		void key_up( const SDL_KeyboardEvent& event ) override
-		{
-			const auto found = find( m_bindings, event.key, &key_movement::m_key );
-			if( found not_eq m_bindings.end( ) and m_velocity[ found->m_axis ] == found->m_value )
-				m_velocity[ found->m_axis ] = 0.0f;
-		}
-
-		void focus_lost( ) override { m_velocity = { }; }
 
 	private:
 		__using_alias( ::game::, fps )
@@ -644,7 +640,38 @@ namespace demo {
 		program	m_shader_program;
 		fps		m_frame_limiter{ 60 };
 		velocity	m_velocity{ };
+		shared_ptr< window_handler >	m_window_handler;
 	};
+
+
+	auto window_handler::pixel_resize( const geometry::size& new_size ) -> void
+	{
+		const auto screen_size = planar_point{ new_size };
+		m_owner.m_environment.screen_size( screen_size );
+		m_owner.m_environment.flush( );
+
+		m_owner.m_camera.viewport( screen_size );
+		m_owner.m_camera.flush( );
+	}
+
+	auto window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
+	{
+		if( event.key == SDLK_ESCAPE )
+			m_owner.m_application.quit( );
+		else if( event.key == SDLK_F11 and not event.repeat )
+			m_owner.m_window.toggle_fullscreen( );
+		else if( const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_movement::m_key ); found not_eq m_owner.m_bindings.end( ) )
+			m_owner.m_velocity[ found->m_axis ] = found->m_value;
+	}
+
+	auto window_handler::key_up( const SDL_KeyboardEvent& event ) -> void
+	{
+		const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_movement::m_key );
+		if( found not_eq m_owner.m_bindings.end( ) and m_owner.m_velocity[ found->m_axis ] == found->m_value )
+			m_owner.m_velocity[ found->m_axis ] = 0.0f;
+	}
+
+	auto window_handler::focus_lost( ) -> void { m_owner.m_velocity = { }; }
 
 
 } 
@@ -652,13 +679,8 @@ namespace demo {
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::std::
-		,make_shared
-		,println
-		,vector
-	)
+	__using( ::std::, println, vector )
 	__using( ::sak::ranges::, contains )
-	__using( ::demo::, demo_logic )
 
 	const vector< string > arguments( argument_values, argument_values + argument_count );
 	if( contains( arguments, { "-h", "--help" } ) )
@@ -667,12 +689,13 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 			"use w a s d to move the camera, f11 toggles fullscreen and escape quits"
 		), exit_success;
 
+	__using( ::demo::, demo_logic )
 	try
 	{
 		println( "starting agnostic pipeline example" );
 
-		const auto demo = make_shared< demo_logic >( );
-		demo->run( );
+		demo_logic demo;
+		demo.run( );
 
 		println( "agnostic pipeline finished successfully" );
 	}
