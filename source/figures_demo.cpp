@@ -104,7 +104,7 @@ namespace demo {
 		//	world-space size of one pixel, derived from the screen and the projection
 		auto viewport( const planar_point& screen_size ) noexcept -> void
 		{
-			pixel_scale( 2.0f / ( min( screen_size ) * m_focal ) );
+			m_pixel_scale = 2.0f / ( min( screen_size ) * m_focal );
 			update_pixel_vectors( );
 		}
 
@@ -147,7 +147,6 @@ namespace demo {
 		const float	m_focal;
 		const float	m_speed;
 		float		m_pixel_scale{ 0.0f };
-		__getter_setter( pixel_scale );
 	};
 
 
