@@ -17,6 +17,7 @@
 #include <sak/ranges/views/enumerate.hpp>
 #include <sak/sdl3/application.hpp>
 #include <sak/sdl3/opengl/context.hpp>
+#include <sak/string_tools/placeholder.hpp>
 #include <game/fps.hpp>
 
 
@@ -43,6 +44,7 @@ namespace demo {
 	__using( ::sak::opengl::, program, shader, vertex_array )
 	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::sdl3::, application, window )
+	__using( ::sak::string_tools::, placeholder )
 	__using( ::std::ranges::, copy, count, find )
 	__using( ::std::views::, concat, filter, join, join_with, single, transform, values, zip_transform )
 	__using_alias( ::sak::g3f::, color, position, velocity )
@@ -162,6 +164,7 @@ namespace demo {
 
 
 	inline constexpr string_view shader_directory{ "data/shader" };
+	inline constexpr string_view dispatch_name{ "figure-dispatch" };
 
 
 	//	compile-time constraint requiring a figure trait to declare its parameter count
@@ -380,45 +383,13 @@ namespace demo {
 	};
 
 
-	//	one glsl template placeholder pairing its marker line with its replacement producer
-	struct glsl_placeholder
-	{
-		//	position of a placeholder marker inside a glsl text while asserting the text still carries it
-		static auto find( const string& source, const string_view marker ) -> size_t
-		{
-			const size_t position = source.find( marker );
-			ensure( position < source.size( ), "missing glsl placeholder: " + string( marker ) );
-			return	position;
-		}
-
-		//	replace one glsl placeholder while asserting the template still carries it
-		static auto replace(
-			 string& source
-			,const string_view marker
-			,const string_view content
-		) -> void
-		{
-			source.replace( find( source, marker ), marker.size( ), content );
-		}
-
-		//	capacity define replacing the parameter capacity marker
-		static auto define( const figure::loader&, const size_t ) -> string
-		{
-			return	"#define figure_parameter_capacity " + to_string( parameter::capacity );
-		}
-
-		static const array< glsl_placeholder, 2 > all;
-
-		string_view	m_marker;
-		string( *m_produce )( const figure::loader& loader, const size_t marker_line );
-	};
-
-
 	//	one-based line number of a placeholder marker inside its source
 	auto line_number_at( const string& source, const string_view marker ) -> size_t
 	{
+		const size_t position = source.find( marker );
+		ensure( position < source.size( ), "missing glsl placeholder: " + string( marker ) );
 		return	1uz + count(
-			 string_view{ source.data( ), glsl_placeholder::find( source, marker ) }
+			 string_view{ source.data( ), position }
 			,'\n'
 		);
 	}
@@ -512,24 +483,15 @@ namespace demo {
 	);
 
 
-	//	every placeholder of the fragment template in replacement order
-	inline const array< glsl_placeholder, 2 > glsl_placeholder::all{ {
-		 { "//	@figure_parameter_capacity", glsl_placeholder::define }
-		,{ "//	@figure_dispatch", figure::dispatch }
-	} };
-
-
 	//	fragment template copy with every placeholder replaced by its generated content
 	auto assemble_fragment( const string& fragment_template, const figure::loader& loader ) -> string
 	{
-		string source = fragment_template;
-		for( const auto& entry : glsl_placeholder::all )
-			glsl_placeholder::replace(
-				 source
-				,entry.m_marker
-				,entry.m_produce( loader, line_number_at( fragment_template, entry.m_marker ) )
-			);
-		return	source;
+		const placeholder fragment( fragment_template );
+		const map< string, string > generated{
+			 { "figure-parameter-capacity", "#define figure_parameter_capacity " + to_string( parameter::capacity ) }
+			,{ string( dispatch_name ), figure::dispatch( loader, line_number_at( fragment_template, fragment.marker( dispatch_name ) ) ) }
+		};
+		return	fragment.apply( generated );
 	}
 
 

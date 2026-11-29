@@ -11,3 +11,7 @@
 - Bind each storage buffer in its constructor through the optional index argument — done
 - Generalize the help message to mention figures instead of the two specific shapes — done
 - Break the help message into two lines after the semicolon — done
+- Include a document about the figure storage and binding change — done
+- Confirm the storage model document leaves no doubt about the decided items — done
+- Record the design direction that governs the figures demo — done
+- Document the binding ownership model — done

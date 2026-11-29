@@ -68,7 +68,7 @@ camera ssbo_camera( uint index )
 	);
 }
 
-//	@figure_parameter_capacity
+{{figure-parameter-capacity}}
 struct figure
 {
 	vec3	position;
@@ -114,7 +114,7 @@ hit_result dispatch_figure( vec3 ray_origin, vec3 direction, figure figure_item 
 	float	along = dot( local_center, direction );
 	if( along <= 0.0 )
 		return	result;
-//	@figure_dispatch
+{{figure-dispatch}}
 	return	result;
 }
 

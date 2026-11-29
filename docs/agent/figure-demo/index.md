@@ -10,6 +10,8 @@ This directory documents the figures demo declared in `source/figures_demo.cpp`,
 
 ## Nodes
 
+- **[Design direction](design-direction.md):** Tone, criterion and open questions that govern the work on the figures demo.
+- **[Storage model](storage-model.md):** Consolidated design for the ownership of the storage buffer binding indices and for the entry, base and data figure layout.
 - **[Request log](log.md):** Laconic record of every request made for this subject, each one carrying a one-word status.
 
 ## Request log contract
