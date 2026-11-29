@@ -37,6 +37,7 @@ namespace demo {
 		,string_view
 		,to_string
 		,tuple
+		,tuple_size_v
 	)
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::fso::, text_file )
@@ -182,7 +183,7 @@ namespace demo {
 	};
 
 
-	inline constexpr string_view shader_directory{ "data/shader" };
+	inline constexpr string shader_directory{ "data/shader" };
 
 
 	//	compile-time constraint requiring a figure trait to declare its parameter count
@@ -273,15 +274,14 @@ namespace demo {
 			};
 			using	table	=	map< string, entry >;
 
-			explicit loader( const string& base_path = string( shader_directory ) + "/figures" )
+			explicit loader( const string& base_path = shader_directory + "/figures" )
 				:m_figures( load( base_path ) )
 			{ }
 
-			auto operator[ ]( const string_view name ) const -> const entry&
+			auto operator[ ]( const string& name ) const -> const entry&
 			{
-				const string evaluator_name( name );
-				ensure( contains( m_figures, evaluator_name ), "unknown figure evaluator: " + evaluator_name );
-				return	m_figures.at( evaluator_name );
+				ensure( contains( m_figures, name ), "unknown figure evaluator: " + name );
+				return	m_figures.at( name );
 			}
 
 			auto figures( ) const noexcept -> const table& { return m_figures; }
@@ -365,7 +365,7 @@ namespace demo {
 				m_data.reserve( m_data.count( ) + t_trait::m_parameter_count );
 
 				m_entries.push_back( {
-					 figure_loader[ evaluator_identifier< t_trait >( ) ].m_type_id
+					 figure_loader[ string( evaluator_identifier< t_trait >( ) ) ].m_type_id
 					,static_cast< GLuint >( m_data.count( ) )
 				} );
 				m_base.push_back( { world_position, tint } );
@@ -414,7 +414,7 @@ namespace demo {
 			return	restored_diagnostics(
 				string( figure_loader.figures( )
 					|	transform( declaration_block )
-					|	join_with( string_view{ "\n\n" } )
+					|	join_with( string{ "\n\n" } )
 					|	to )
 				,marker_line
 			);
@@ -439,7 +439,7 @@ namespace demo {
 				 "\t\tswitch( entry.type_id )\n\t\t{\n"
 				+ string( figure_loader.figures( )
 					|	transform( dispatch_case )
-					|	join_with( string_view{ "\n" } )
+					|	join_with( string{ "\n" } )
 					|	to )
 				+ "\n\t\t}"
 				,marker_line
@@ -459,12 +459,12 @@ namespace demo {
 
 
 	//	one-based line number of a placeholder marker inside its source
-	auto line_number_at( const string& source, const string_view marker ) -> size_t
+	auto line_number_at( const string& source, const string& marker ) -> size_t
 	{
 		const size_t position = source.find( marker );
-		ensure( position < source.size( ), "missing glsl placeholder: " + string( marker ) );
+		ensure( position < source.size( ), "missing glsl placeholder: " + marker );
 		return	1uz + count(
-			 string_view{ source.data( ), position }
+			 string( source.data( ), position )
 			,'\n'
 		);
 	}
@@ -558,19 +558,19 @@ namespace demo {
 		,const map< string, string >& binding_values
 	) -> string
 	{
-		static constexpr string_view declarations_name{ "figure-declarations" };
-		static constexpr string_view dispatch_name{ "figure-dispatch" };
+		const string declarations_name{ "figure-declarations" };
+		const string dispatch_name{ "figure-dispatch" };
 		const placeholder fragment( fragment_template );
 		map< string, string > generated = binding_values;
 		generated.emplace(
-			 string( declarations_name )
+			 declarations_name
 			,figure::declarations(
 				 loader
 				,line_number_at( fragment_template, fragment.marker( declarations_name ) )
 			)
 		);
 		generated.emplace(
-			 string( dispatch_name )
+			 dispatch_name
 			,figure::dispatch(
 				 loader
 				,line_number_at( fragment_template, fragment.marker( dispatch_name ) )
@@ -590,7 +590,7 @@ namespace demo {
 		using enum shader::type;
 		figure::ensure_sources( loader );
 
-		const text_file template_file( string( shader_directory ) + "/figures.glsl" );
+		const text_file template_file( shader_directory + "/figures.glsl" );
 		ensure( template_file.exists( ), "unable to read shader file: " + template_file.path( ).string( ) );
 
 		const string fragment_name( name_of( fragment ) );
@@ -712,8 +712,8 @@ namespace demo {
 
 		struct storage_slot
 		{
-			string_view	m_placeholder;
-			string_view	m_block_name;
+			string	m_placeholder;
+			string	m_block_name;
 			GLuint ( * m_buffer_id )( const demo_logic& ) noexcept;
 		};
 
@@ -731,7 +731,7 @@ namespace demo {
 		camera		m_camera;
 		figure::storage	m_figures;
 
-		static constexpr array< storage_slot, 5 > m_storage_slots{ {
+		array< storage_slot, 5 > m_storage_slots{ {
 			{
 				 "binding-environment"
 				,"environment_buffer"
@@ -758,22 +758,22 @@ namespace demo {
 				,[ ]( const demo_logic& owner ) noexcept { return owner.m_figures.data_id( ); }
 			}
 		} };
-		static_assert( m_storage_slots.size( ) <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
+		static_assert( tuple_size_v< decltype( m_storage_slots ) > <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
 
 		vertex_array	m_vertex_array;
 		figure::loader	m_loader;
 		shader::table	m_shaders;
 		program	m_shader_program;
-		array< GLuint, m_storage_slots.size( ) >	m_bound_ids{ };
+		array< GLuint, tuple_size_v< decltype( m_storage_slots ) > >	m_bound_ids{ };
 		fps		m_frame_limiter{ 60 };
 		velocity	m_velocity{ };
 		shared_ptr< window_handler >	m_window_handler;
 
-		static auto binding_placeholders( ) -> map< string, string >
+		auto binding_placeholders( ) const -> map< string, string >
 		{
 			map< string, string > values;
 			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
-				values.emplace( string( slot.m_placeholder ), to_string( index ) );
+				values.emplace( slot.m_placeholder, to_string( index ) );
 			return	values;
 		}
 
@@ -781,8 +781,8 @@ namespace demo {
 		{
 			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
 				ensure(
-					 m_shader_program.storage_binding( string( slot.m_block_name ) ) == index
-					,"unexpected storage binding for: " + string( slot.m_block_name )
+					 m_shader_program.storage_binding( slot.m_block_name ) == index
+					,"unexpected storage binding for: " + slot.m_block_name
 				);
 		}
 
