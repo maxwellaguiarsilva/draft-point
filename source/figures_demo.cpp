@@ -96,7 +96,8 @@ namespace demo {
 		auto screen_size( const planar_point& value ) noexcept -> void { m_buffer[ 0 ].m_half_screen_size = value / 2.0f; }
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
-		auto buffer_id( ) const noexcept -> GLuint { return m_buffer.id( ); }
+
+		auto slot( const GLint index ) -> void { m_buffer.slot( index ); }
 
 	private:
 		//	scene-wide values, transferred as flat floats and assembled manually on the gpu
@@ -151,7 +152,8 @@ namespace demo {
 		}
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
-		auto buffer_id( ) const noexcept -> GLuint { return m_buffer.id( ); }
+
+		auto slot( const GLint index ) -> void { m_buffer.slot( index ); }
 
 	private:
 		//	world-space pixel vectors derived from the orientation basis and the pixel scale
@@ -396,9 +398,9 @@ namespace demo {
 				m_data.flush( );
 			}
 
-			auto entries_id( ) const noexcept -> GLuint { return m_entries.id( ); }
-			auto base_id( ) const noexcept -> GLuint { return m_base.id( ); }
-			auto data_id( ) const noexcept -> GLuint { return m_data.id( ); }
+			auto entries_slot( const GLint index ) -> void { m_entries.slot( index ); }
+			auto base_slot( const GLint index ) -> void { m_base.slot( index ); }
+			auto data_slot( const GLint index ) -> void { m_data.slot( index ); }
 
 		private:
 			shader::storage_buffer< payload::entry >	m_entries;
@@ -648,7 +650,6 @@ namespace demo {
 			,m_window_handler( make_shared< window_handler >( *this ) )
 		{
 			verify_bindings( );
-			sync_bindings( );
 
 			m_vertex_array.bind( );
 			m_shader_program.use( );
@@ -673,7 +674,7 @@ namespace demo {
 			m_environment.flush( );
 			m_camera.flush( );
 			m_figures.flush( );
-			sync_bindings( );
+			assign_slots( );
 
 			( *m_window_handler ).pixel_resize( m_window.pixel_size( ) );
 		}
@@ -714,7 +715,7 @@ namespace demo {
 		{
 			string	m_placeholder;
 			string	m_block_name;
-			GLuint ( * m_buffer_id )( const demo_logic& ) noexcept;
+			void ( * m_assign )( demo_logic&, GLint );
 		};
 
 		static constexpr array< key_movement, 4 > m_bindings{ {
@@ -735,27 +736,27 @@ namespace demo {
 			{
 				 "binding-environment"
 				,"environment_buffer"
-				,[ ]( const demo_logic& owner ) noexcept { return owner.m_environment.buffer_id( ); }
+				,[ ]( demo_logic& owner, const GLint index ) { owner.m_environment.slot( index ); }
 			}
 			,{
 				 "binding-camera"
 				,"camera_buffer"
-				,[ ]( const demo_logic& owner ) noexcept { return owner.m_camera.buffer_id( ); }
+				,[ ]( demo_logic& owner, const GLint index ) { owner.m_camera.slot( index ); }
 			}
 			,{
 				 "binding-figure-entry"
 				,"figure_entry_buffer"
-				,[ ]( const demo_logic& owner ) noexcept { return owner.m_figures.entries_id( ); }
+				,[ ]( demo_logic& owner, const GLint index ) { owner.m_figures.entries_slot( index ); }
 			}
 			,{
 				 "binding-figure-base"
 				,"figure_base_buffer"
-				,[ ]( const demo_logic& owner ) noexcept { return owner.m_figures.base_id( ); }
+				,[ ]( demo_logic& owner, const GLint index ) { owner.m_figures.base_slot( index ); }
 			}
 			,{
 				 "binding-figure-data"
 				,"figure_data_buffer"
-				,[ ]( const demo_logic& owner ) noexcept { return owner.m_figures.data_id( ); }
+				,[ ]( demo_logic& owner, const GLint index ) { owner.m_figures.data_slot( index ); }
 			}
 		} };
 		static_assert( tuple_size_v< decltype( m_storage_slots ) > <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
@@ -764,39 +765,33 @@ namespace demo {
 		figure::loader	m_loader;
 		shader::table	m_shaders;
 		program	m_shader_program;
-		array< GLuint, tuple_size_v< decltype( m_storage_slots ) > >	m_bound_ids{ };
 		fps		m_frame_limiter{ 60 };
 		velocity	m_velocity{ };
 		shared_ptr< window_handler >	m_window_handler;
 
+		auto indexed_slots( ) const noexcept { return m_storage_slots | enumerate; }
+
 		auto binding_placeholders( ) const -> map< string, string >
 		{
 			map< string, string > values;
-			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
+			for( const auto& [ index, slot ] : indexed_slots( ) )
 				values.emplace( slot.m_placeholder, to_string( index ) );
 			return	values;
 		}
 
 		auto verify_bindings( ) const -> void
 		{
-			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
+			for( const auto& [ index, slot ] : indexed_slots( ) )
 				ensure(
 					 m_shader_program.storage_binding( slot.m_block_name ) == index
 					,"unexpected storage binding for: " + slot.m_block_name
 				);
 		}
 
-		auto sync_bindings( ) noexcept -> void
+		auto assign_slots( ) -> void
 		{
-			for( const auto& [ index, slot ] : m_storage_slots | enumerate )
-			{
-				const GLuint current_id = slot.m_buffer_id( *this );
-				if( m_bound_ids[ index ] not_eq current_id )
-				{
-					gl_bind_buffer_base( GL_SHADER_STORAGE_BUFFER, index, current_id );
-					m_bound_ids[ index ] = current_id;
-				}
-			}
+			for( const auto& [ index, slot ] : indexed_slots( ) )
+				slot.m_assign( *this, index );
 		}
 
 		auto update( const float delta_seconds ) -> void

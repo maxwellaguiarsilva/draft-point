@@ -10,7 +10,7 @@ The binding index passed to `glBindBufferBase` names a slot inside the OpenGL co
 |---|---|
 | Primary key | `( context, buffer target, index )` |
 | Residence | context state, one namespace per buffer target |
-| Payload identity | the buffer object carries no binding; the slot holds a reference to it |
+| Payload identity | the buffer carries the slot it was assigned; the slot holds a reference to the buffer; the rebind rule is in [Binding Ownership](#binding-ownership) |
 | Shader side | the block carries the number the assembler emitted, and the linked program keeps it |
 | Program switching | `program::use( )` leaves the slots untouched |
 | Capacity | `GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS`, at least 8 |
@@ -33,9 +33,11 @@ The order of the list is free; the position it gives each pair is the mapping.
 
 - One ordered list of `( block, buffer )` pairs holds the mapping, and the position of a pair in the list is the index.
 - The pipeline owns the list, because it is the only object that knows both the program and the buffers.
-- The list is complete before the shader is assembled and before the buffers are created.
+- The list is complete before the shader is assembled and before the positions are projected into the GLSL; the buffers already exist at that moment.
 - The assembler projects each position into the GLSL, in place of the binding qualifier of the block.
-- The pipeline projects each position into the context by binding the buffer with `glBindBufferBase`, and rebinds the same position whenever the backing buffer object is replaced by reallocation or future double buffering.
+- The position is single-sourced from the list: the demo reaches the list through the single accessor `indexed_slots( )`, and the assignment of each position happens in `assign_slots( )`, which delegates the position to the owner of the buffer, so every buffer receives its position a single time and no identifier is cached outside it.
+- Each buffer holds the slot it was assigned; the owner exposes that slot through a delegator and the buffer performs the `glBindBufferBase` call.
+- The rebind belongs to the buffer: the private setter of the buffer identifier triggers it on capacity growth, when the backing GL buffer object is replaced, so the buffer rewrites the slot it already carries. The buffer swap of double buffering goes through the external slot assignment and remains open.
 - Distinct numbers come from the list itself: two pairs cannot share a position, so the link rule holds by construction.
 - A `static_assert` bounds the list to the minimum capacity guaranteed by the specification.
 - After the link, `glGetProgramResourceiv` with `GL_BUFFER_BINDING` confirms that each block carries the position of its pair.
@@ -75,8 +77,8 @@ Data arena, the per-type tail addressed by the entry offset:
 
 - `storage_buffer` starts with a reasonable initial capacity to avoid early reallocations and rebinds, and tracks active `count` separately from `capacity`.
 - `flush( )` updates `ssbo_header.m_count` and uploads the active payload range.
-- When an append or write exceeds `capacity`, `storage_buffer` doubles its capacity (like `std::vector`), allocates a new immutable `glNamedBufferStorage` object, copies or writes the active contents, replaces the previous GL buffer object, and triggers a slot rebind at the pipeline-owned index.
-- Replacing a buffer object and rebinding its slot is a first-class lifecycle operation, also supporting future double buffering where data buffers swap without growing.
+- When an append or write exceeds `capacity`, `storage_buffer` doubles its capacity (like `std::vector`), allocates a new immutable `glNamedBufferStorage` object, copies or writes the active contents, and replaces the previous GL buffer object.
+- The rebind that follows the replacement and its ownership are defined in [Binding Ownership](#binding-ownership).
 
 ## Generated Shape
 
@@ -161,8 +163,8 @@ The per-type function constructs the struct. The algorithm of the figure is inli
 | File | Content |
 |---|---|
 | `include/sak/opengl/program.hpp` | `program` provides the block binding query used to verify linked bindings |
-| `include/sak/opengl/shader.hpp` | `storage_buffer` exposes its identifier (`id( )`), separates active `count` from `capacity`, updates `ssbo_header.m_count` on `flush( )`, starts with an initial capacity, and grows by doubling capacity into a new immutable GL buffer |
-| `source/figures_demo.cpp` | `figure` holds the traits, loader and two-region extraction from evaluator files; the assembler injects per-type declarations before `main( )` and dispatch cases inside `main( )`; `demo_logic` owns the ordered list of block and buffer pairs, the `entries`, `base` and `data` buffers, and binds (and rebinds on reallocation) each buffer at its pair's position |
+| `include/sak/opengl/shader.hpp` | `sak::opengl` names the unassigned slot once, as `unbound_index` with the `is_bound` predicate, shared by `program` and `storage_buffer`; `storage_buffer` exposes its identifier (`id( )`), holds the assigned position in a `GLint` initialized with `unbound_index`, whose setter validates the index with `ensure` and binds the current buffer name, separates active `count` from `capacity`, updates `ssbo_header.m_count` on `flush( )`, starts with an initial capacity and doubles it into a new immutable GL buffer; the ownership and the rebind trigger are defined in [Binding Ownership](#binding-ownership) and the growth in [Buffer Sizing](#buffer-sizing) |
+| `source/figures_demo.cpp` | `figure` holds the traits, loader and two-region extraction from evaluator files; the assembler injects per-type declarations before `main( )` and dispatch cases inside `main( )`; `demo_logic` owns the ordered list of block and buffer pairs and the `environment`, `camera` and `figure::storage` owners, and assigns the positions through `indexed_slots( )` in `assign_slots( )`; the ownership model is defined in [Binding Ownership](#binding-ownership) |
 | `data/shader/figures.glsl` | one entry block, one base block and one data block, each declaring its binding through a placeholder, plus a declarations placeholder before `main( )` and a construct-and-inline case per figure type inside `main( )` |
 | `data/shader/figures/*.glsl` | per-type `struct`, `ssbo_<name>` constructor and evaluation block separated by a region marker, reading named fields from `figure_item` |
 | `data/shader/figures/README.md` | the two-region file contract with the updated scope, named fields and base-and-offset addressing |

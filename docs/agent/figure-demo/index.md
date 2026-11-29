@@ -12,6 +12,7 @@ This directory documents the figures demo declared in `source/figures_demo.cpp`,
 
 - **[Design direction](design-direction.md):** Tone, criterion and covered SSBO use spectrum that govern the work on the figures demo.
 - **[Storage model](storage-model.md):** Consolidated design for the ownership of the storage buffer binding indices and for the entry, base and data figure layout.
+- **[Binding plumbing](binding-plumbing.md):** The repetition that remains in the binding plumbing of the demo, the reason it survives and the direction deferred to a later cycle.
 - **[Request log](log.md):** Laconic record of every request made for this subject, each one carrying a one-word status.
 
 ## Request log contract

@@ -25,7 +25,7 @@ This project is an educational exploration with the following guidelines:
 - `./scripts` and `./dist` are **ALREADY** on `PATH`: their commands are invoked from the current working directory without the directory prefix.
 - Extreme Don't Repeat Yourself: abstraction is chosen even when usage and the trade-off in economy is low ( repetitions >2 ). When I'm going to evaluate this point, I first check if there are repeated terms in the file, which even a dumb word repeater checker would find. Only then do I eliminate the cases where the programming language makes it impossible not to repeat (#include for example) and finally handle the remaining cases.
 - Includes transitive: call the mcp tool `cpp_include_tree` with `flg_auto_fix`. Before any compile, call that tool regardless of the impact its changes may have on the files.
-- Never explicitly and redundantly redeclare what is already happening through transitivity of the consuming element. Example: a class that has unique_ptr does not need to explicitly delete the copy constructor. It is forbidden to perform a static cast unless the compiler reports an error and forces you to do so.
+- Never explicitly and redundantly redeclare what is already happening through transitivity of the consuming element. Example: a class that has unique_ptr does not need to explicitly delete the copy constructor. It is forbidden to perform a static cast unless the compiler reports an error and forces you to do so ( the compiler error must actually occur to allow inclusion in the code ).
 
 - When creating a temporary/ephemeral C++ test unit, prefer using mcp tool `cpp_create_test` with the adhoc flag + `cpp_compile`, instead of `/tmp/ + manual command g++`.
 
