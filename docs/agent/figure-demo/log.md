@@ -25,4 +25,9 @@
 - Trigger the slot rebind from the storage buffer identifier setter — done
 - Name the enumerated binding slot iteration once across the demo — done
 - Record the remaining binding plumbing repetition as a documented debt — done
-- Refactor the binding plumbing into a non-template binding point — pending
+- Refactor the binding plumbing behind the `bindable` interface — pending
+- Expose the owner buffer directly through the interface — done
+- Declare the virtual destructor of the interface — done
+- Name the interface `bindable` — done
+- Rename the slot method to `bind` — done
+- Update the binding plumbing documentation for the interface — done
