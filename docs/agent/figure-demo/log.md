@@ -19,13 +19,13 @@
 - Clean up contradictory and stale items from the figure-demo documentation — done
 - Present the remaining real decisions required to continue the work — done
 - Place per-type structs and constructors inside each figure GLSL file with region markers — done
-- Grow storage buffers by doubling capacity with reallocation and slot rebinding, covering future double buffering — done
+- Grow storage buffers by doubling capacity with reallocation and slot rebinding — done
 - Implement the storage model and binding design across the codebase and shaders — done
 - Move the slot ownership into the storage buffer — done
 - Trigger the slot rebind from the storage buffer identifier setter — done
 - Name the enumerated binding slot iteration once across the demo — done
 - Record the remaining binding plumbing repetition as a documented debt — done
-- Refactor the binding plumbing behind the `bindable` interface — pending
+- Refactor the binding plumbing behind the `bindable` interface — done
 - Expose the owner buffer directly through the interface — done
 - Declare the virtual destructor of the interface — done
 - Name the interface `bindable` — done

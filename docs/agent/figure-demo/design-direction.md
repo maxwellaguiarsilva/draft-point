@@ -30,7 +30,6 @@ Tone and context that govern the work on the figures demo.
 ## Covered SSBO Use Spectrum
 
 - Dynamic runtime growth via capacity doubling into a new immutable `glNamedBufferStorage` allocation (analogous to `std::vector`), starting from a reasonable initial capacity to minimize early reallocations and rebinds.
-- Future double buffering for data updates without size growth, where buffers swap across frames on the same context slot.
 - Rebinding a context slot via `glBindBufferBase` when the backing GL buffer identifier changes is covered, with the ownership defined in [Storage model](storage-model.md).
 
 ## Form of an Answer

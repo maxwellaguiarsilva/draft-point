@@ -50,5 +50,3 @@ The list carries one entry per buffer, which is the mapping itself, and each ent
 | Authoritative copy of the buffer name | none needed; the name exists only in the raii | `include/sak/opengl/shader.hpp` |
 | Fate of the five delegators | they become accessors returning `bindable&`, because each owner keeps its buffer private | `source/figures_demo.cpp` |
 | Term for the index and for the action | `slot` names the index; the action is `bind( GLint )` | `include/sak/opengl/shader.hpp` |
-
-The refactor described here is not implemented in the code yet.
