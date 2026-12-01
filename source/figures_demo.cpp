@@ -335,29 +335,10 @@ namespace demo {
 				m_base.reserve( m_base.count( ) + 1uz );
 				m_data.reserve( m_data.count( ) + t_trait::m_parameter_count );
 
-				m_entries.push_back( {
-					 type_id
-					,static_cast< GLuint >( m_data.count( ) )
-				} );
+				m_entries.push_back( { type_id, static_cast< GLuint >( m_data.count( ) ) } );
 				m_base.push_back( { world_position, tint } );
 				for( const float value : parameters )
 					m_data.push_back( { value } );
-			}
-
-			template< typename t_shape >
-				requires is_figure_trait< typename t_shape::descriptor >
-			auto write(
-				 const GLuint type_id
-				,const t_shape& shape
-				,const color& tint
-			) -> void
-			{
-				write< typename t_shape::descriptor >(
-					 type_id
-					,shape.position( )
-					,tint
-					,shape.parameters( )
-				);
 			}
 
 			auto flush( ) const noexcept -> void
@@ -634,10 +615,11 @@ namespace demo {
 			} };
 			blue_triangle.position( { 0.00f, 0.0f, 1.0f } );
 			blue_triangle.normal( { 0.35f, 0.25f, -1.0f } );
-			m_figures.write(
+			m_figures.write< figure::trait::triangle >(
 				 m_loader[ string( identifier_of( ^^figure::trait::triangle ) ) ].m_type_id
-				,blue_triangle
+				,blue_triangle.position( )
 				,{ 0.0f, 0.0f, 1.0f, 1.0f }
+				,blue_triangle.parameters( )
 			);
 
 			m_environment.flush( );
