@@ -422,14 +422,14 @@ namespace demo {
 	}
 
 
-	//	shared vertex storage and centroid accessors for fixed-vertex-count shapes
-	template< size_t t_vertex_count >
-	class vertex_shape
+	//	cpu triangle defined by three world vertices, deriving centroid, normal and gpu parameters
+	class triangle
 	{
 	public:
-		using	data	=	array< ::demo::position, t_vertex_count >;
+		using	descriptor	=	figure::trait::triangle;
+		using	data	=	array< ::demo::position, 3 >;
 
-		explicit vertex_shape( const data& vertices ) noexcept
+		explicit triangle( const data& vertices ) noexcept
 			:m_vertices( vertices )
 		{ }
 
@@ -440,24 +440,12 @@ namespace demo {
 				mapping( item );
 		}
 
-		auto position( ) const noexcept -> ::demo::position { return *fold_left_first( m_vertices, plus ) / t_vertex_count; }
+		auto position( ) const noexcept -> ::demo::position { return *fold_left_first( m_vertices, plus ) / 3; }
 		auto position( const ::demo::position& value ) noexcept -> void
 		{
 			const ::demo::position offset = value - position( );
 			for_each( [ & ]( ::demo::position& item ) { item += offset; } );
 		}
-
-	protected:
-		data	m_vertices;
-	};
-
-
-	//	cpu triangle defined by three world vertices, deriving centroid, normal and gpu parameters
-	class triangle : public vertex_shape< 3 >
-	{
-	public:
-		using	descriptor	=	figure::trait::triangle;
-		using	vertex_shape< 3 >::vertex_shape;
 
 		auto normal( ) const noexcept -> direction
 		{
@@ -497,6 +485,8 @@ namespace demo {
 			candidate[ *index_of( magnitudes, min( magnitudes ) ) ] = 1.0f;
 			return	normalize( cross( unit, candidate ) ) | to;
 		}
+
+		data	m_vertices;
 	};
 
 
