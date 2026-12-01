@@ -23,7 +23,6 @@
 namespace demo {
 
 	__using( ::std::
-		,apply
 		,array
 		,bind_back
 		,convertible_to
@@ -35,7 +34,6 @@ namespace demo {
 		,size_t
 		,string_view
 		,to_string
-		,tuple
 		,tuple_size_v
 	)
 	__using( ::std::meta::, identifier_of )
@@ -235,9 +233,6 @@ namespace demo {
 			struct triangle { static constexpr size_t m_parameter_count = 12uz; };
 		};
 
-		//	every registered trait, each one named by its own identifier
-		static constexpr tuple traits{ trait::sphere{ }, trait::triangle{ } };
-
 		//	glsl evaluators loaded from individual files, keyed by file stem with deterministic type ids
 		class loader
 		{
@@ -330,7 +325,7 @@ namespace demo {
 		public:
 			template< is_figure_trait t_trait >
 			auto write(
-				 const loader& figure_loader
+				 const GLuint type_id
 				,const position& world_position
 				,const color& tint
 				,const array< float, t_trait::m_parameter_count >& parameters
@@ -341,7 +336,7 @@ namespace demo {
 				m_data.reserve( m_data.count( ) + t_trait::m_parameter_count );
 
 				m_entries.push_back( {
-					 figure_loader[ string( identifier_of( ^^t_trait ) ) ].m_type_id
+					 type_id
 					,static_cast< GLuint >( m_data.count( ) )
 				} );
 				m_base.push_back( { world_position, tint } );
@@ -352,13 +347,13 @@ namespace demo {
 			template< typename t_shape >
 				requires is_figure_trait< typename t_shape::descriptor >
 			auto write(
-				 const loader& figure_loader
+				 const GLuint type_id
 				,const t_shape& shape
 				,const color& tint
 			) -> void
 			{
 				write< typename t_shape::descriptor >(
-					 figure_loader
+					 type_id
 					,shape.position( )
 					,tint
 					,shape.parameters( )
@@ -430,17 +425,6 @@ namespace demo {
 				,"\t\tswitch( entry.type_id )\n\t\t{\n"
 				,"\n\t\t}"
 			);
-		}
-
-		//	assert every registered trait has a loaded evaluator
-		static auto ensure_sources( const loader& figure_loader ) -> void
-		{
-			apply( [ & ]< is_figure_trait... t_type >( const t_type&... )
-			{
-				for( const string_view name : array{ identifier_of( ^^t_type )... } )
-					ensure( contains( figure_loader.figures( ), string( name ) ), "missing figure evaluator: " + string( name ) );
-			}
-			,traits );
 		}
 	};
 
@@ -572,7 +556,6 @@ namespace demo {
 	{
 		__using( ::sak::meta::, name_of )
 		using enum shader::type;
-		figure::ensure_sources( loader );
 
 		const text_file template_file( shader_directory + "/figures.glsl" );
 		ensure( template_file.exists( ), "unable to read shader file: " + template_file.path( ).string( ) );
@@ -639,7 +622,7 @@ namespace demo {
 			m_camera.view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
 
 			m_figures.write< figure::trait::sphere >(
-				 m_loader
+				 m_loader[ string( identifier_of( ^^figure::trait::sphere ) ) ].m_type_id
 				,{ -1.00f, 0.0f, 1.0f }
 				,{ 1.0f, 0.0f, 0.0f, 1.0f }
 				,{ 0.40f }
@@ -651,7 +634,11 @@ namespace demo {
 			} };
 			blue_triangle.position( { 0.00f, 0.0f, 1.0f } );
 			blue_triangle.normal( { 0.35f, 0.25f, -1.0f } );
-			m_figures.write( m_loader, blue_triangle, { 0.0f, 0.0f, 1.0f, 1.0f } );
+			m_figures.write(
+				 m_loader[ string( identifier_of( ^^figure::trait::triangle ) ) ].m_type_id
+				,blue_triangle
+				,{ 0.0f, 0.0f, 1.0f, 1.0f }
+			);
 
 			m_environment.flush( );
 			m_camera.flush( );
