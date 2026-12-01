@@ -279,11 +279,7 @@ namespace demo {
 			static auto build_entry( const GLuint type_id, const string& name, const string& source ) -> entry
 			{
 				auto regions = extract_regions( name, source );
-				return	entry{
-					 type_id
-					,::std::move( regions.at( "declarations" ) )
-					,::std::move( regions.at( "evaluator" ) )
-				};
+				return	entry{ type_id, ::std::move( regions.at( "declarations" ) ), ::std::move( regions.at( "evaluator" ) ) };
 			}
 
 			//	load every glsl evaluator from one directory, keyed by file stem
@@ -306,11 +302,7 @@ namespace demo {
 							auto&& [ index, text_entry ] = indexed_text;
 							return	pair{
 								 text_entry.first
-								,build_entry(
-									 index
-									,text_entry.first
-									,text_entry.second
-								)
+								,build_entry( index, text_entry.first, text_entry.second )
 							};
 						} )
 					|	to;
@@ -374,16 +366,6 @@ namespace demo {
 				+ "\n#line " + to_string( marker_line + 1uz );
 		}
 
-		//	all per-type struct and ssbo constructor declarations emitted before main
-		static auto declarations( const loader& figure_loader, const size_t marker_line ) -> string
-		{
-			return	restored_section(
-				 figure_loader.figures( ) | values | transform( &loader::entry::m_declarations )
-				,marker_line
-				,"\n\n"
-			);
-		}
-
 		//	one dispatch case constructing figure_item and inlining its evaluator block
 		static auto dispatch_case( const loader::table::value_type& source_entry ) -> string
 		{
@@ -395,18 +377,6 @@ namespace demo {
 				+ "\n\t\t\t}\n"
 				+ "\t\t\tbreak;";
 		}
-
-		//	integer switch dispatching on the type id assigned by the loader
-		static auto dispatch( const loader& figure_loader, const size_t marker_line ) -> string
-		{
-			return	restored_section(
-				 figure_loader.figures( ) | transform( dispatch_case )
-				,marker_line
-				,"\n"
-				,"\t\tswitch( entry.type_id )\n\t\t{\n"
-				,"\n\t\t}"
-			);
-		}
 	};
 
 
@@ -415,10 +385,7 @@ namespace demo {
 	{
 		const size_t position = source.find( marker );
 		ensure( position < source.size( ), "missing glsl placeholder: " + marker );
-		return	1uz + count(
-			 string( source.data( ), position )
-			,'\n'
-		);
+		return	1uz + count( string( source.data( ), position ), '\n' );
 	}
 
 
@@ -441,12 +408,7 @@ namespace demo {
 		}
 
 		auto normal( ) const noexcept -> direction
-		{
-			return	normalize( cross(
-				 m_vertices[ 1 ] - m_vertices[ 0 ]
-				,m_vertices[ 2 ] - m_vertices[ 0 ]
-			) ) | to;
-		}
+		{ return normalize( cross( m_vertices[ 1 ] - m_vertices[ 0 ], m_vertices[ 2 ] - m_vertices[ 0 ]) ) | to; }
 		auto normal( const direction& value ) noexcept -> void
 		{
 			__using( ::std::numbers::, pi_v )
@@ -496,16 +458,20 @@ namespace demo {
 		map< string, string > generated = binding_values;
 		generated.emplace(
 			 declarations_name
-			,figure::declarations(
-				 loader
+			,figure::restored_section(
+				 loader.figures( ) | values | transform( &figure::loader::entry::m_declarations )
 				,line_number_at( fragment_template, fragment.marker( declarations_name ) )
+				,"\n\n"
 			)
 		);
 		generated.emplace(
 			 dispatch_name
-			,figure::dispatch(
-				 loader
+			,figure::restored_section(
+				 loader.figures( ) | transform( figure::dispatch_case )
 				,line_number_at( fragment_template, fragment.marker( dispatch_name ) )
+				,"\n"
+				,"\t\tswitch( entry.type_id )\n\t\t{\n"
+				,"\n\t\t}"
 			)
 		);
 		return	fragment.apply( generated );
