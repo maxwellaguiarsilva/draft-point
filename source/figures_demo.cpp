@@ -55,13 +55,7 @@ namespace demo {
 		,rotate
 	)
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
-	__using( ::sak::ranges::
-		,contains
-		,fold_left_first
-		,index_of
-		,lazy_transform
-		,to
-	)
+	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, application, window )
 	__using( ::sak::string_tools::, placeholder )
@@ -733,31 +727,11 @@ namespace demo {
 		figure::storage	m_figures;
 
 		array< storage_slot, 5 > m_storage_slots{ {
-			{
-				 "binding-environment"
-				,"environment_buffer"
-				,&m_environment.storage( )
-			}
-			,{
-				 "binding-camera"
-				,"camera_buffer"
-				,&m_camera.storage( )
-			}
-			,{
-				 "binding-figure-entry"
-				,"figure_entry_buffer"
-				,&m_figures.entries( )
-			}
-			,{
-				 "binding-figure-base"
-				,"figure_base_buffer"
-				,&m_figures.base( )
-			}
-			,{
-				 "binding-figure-data"
-				,"figure_data_buffer"
-				,&m_figures.data( )
-			}
+			 { "binding-environment"	,"environment_buffer"	,&m_environment.storage( ) }
+			,{ "binding-camera"			,"camera_buffer"		,&m_camera.storage( ) }
+			,{ "binding-figure-entry"	,"figure_entry_buffer"	,&m_figures.entries( ) }
+			,{ "binding-figure-base"	,"figure_base_buffer"	,&m_figures.base( ) }
+			,{ "binding-figure-data"	,"figure_data_buffer"	,&m_figures.data( ) }
 		} };
 		static_assert( tuple_size_v< decltype( m_storage_slots ) > <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
 
