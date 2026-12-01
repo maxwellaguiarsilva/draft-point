@@ -72,6 +72,7 @@ namespace demo {
 	__using_static( ::sak::g3f::, zero )
 	using	direction		=	::sak::g3f::point;
 	using	planar_point	=	::sak::g2f::point;
+	inline constexpr direction	vertical_axis{ 0.0f, 1.0f, 0.0f };
 
 
 	class environment
@@ -109,21 +110,18 @@ namespace demo {
 	class camera
 	{
 	public:
-		camera( const float focal, const float speed )
+		camera( const float focal, const float speed, const float rotation_rate )
 			:m_buffer( 1uz, 1uz )
 			,m_focal( focal )
 			,m_speed( speed )
+			,m_rotation_rate( rotation_rate )
 		{ }
 
 		//	world frame from the eye, the sight direction and an up hint
 		auto view( const position& eye, const direction& sight, const direction& up_hint ) noexcept -> void
 		{
-			auto& slot = m_buffer[ 0 ];
-			slot.m_position = eye;
-			slot.m_forward = normalize( sight ) | to;
-			slot.m_right = normalize( cross( up_hint, slot.m_forward ) ) | to;
-			slot.m_up = cross( slot.m_forward, slot.m_right ) | to;
-			update_pixel_vectors( );
+			m_buffer[ 0 ].m_position = eye;
+			orient( sight, up_hint );
 		}
 
 		//	world-space size of one pixel, derived from the screen and the projection
@@ -133,14 +131,27 @@ namespace demo {
 			update_pixel_vectors( );
 		}
 
-		//	local movement expressed in the camera frame: right, forward and up
+		//	local movement expressed in the camera frame: right, up and forward
 		auto move( const velocity& local, const float delta_seconds ) noexcept -> void
 		{
 			auto& slot = m_buffer[ 0 ];
 			slot.m_position += *fold_left_first(
-				 zip_transform( multiplies, array{ slot.m_right, slot.m_forward, slot.m_up }, local )
+				 zip_transform( multiplies, array{ slot.m_right, slot.m_up, slot.m_forward }, local )
 				,plus
 			) * ( m_speed * delta_seconds );
+		}
+
+		//	yaw the sight direction around the world vertical axis at a signed rotation rate
+		auto rotate( const float yaw_direction, const float delta_seconds ) noexcept -> void
+		{
+			orient(
+				 ::sak::math::rotate(
+					 m_buffer[ 0 ].m_forward
+					,vertical_axis
+					,m_rotation_rate * yaw_direction * delta_seconds
+				) | to
+				,vertical_axis
+			);
 		}
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
@@ -148,6 +159,16 @@ namespace demo {
 		auto storage( ) noexcept -> bindable& { return m_buffer; }
 
 	private:
+		//	rebuild the orientation basis and the pixel vectors from a sight direction and an up hint
+		auto orient( const direction& sight, const direction& up_hint ) noexcept -> void
+		{
+			auto& slot = m_buffer[ 0 ];
+			slot.m_forward = normalize( sight ) | to;
+			slot.m_right = normalize( cross( up_hint, slot.m_forward ) ) | to;
+			slot.m_up = cross( slot.m_forward, slot.m_right ) | to;
+			update_pixel_vectors( );
+		}
+
 		//	world-space pixel vectors derived from the orientation basis and the pixel scale
 		auto update_pixel_vectors( ) noexcept -> void
 		{
@@ -173,6 +194,7 @@ namespace demo {
 		ssbo	m_buffer;
 		const float	m_focal;
 		const float	m_speed;
+		const float	m_rotation_rate;
 		float		m_pixel_scale{ 0.0f };
 	};
 
@@ -185,21 +207,6 @@ namespace demo {
 	concept is_figure_trait = requires
 	{
 		{ t_type::m_parameter_count } -> convertible_to< size_t >;
-	};
-
-
-	//	file predicate selecting the glsl evaluator files of a figure directory
-	inline constexpr auto is_glsl_file = [ ]( const auto& file_entry )
-	{
-		return	file_entry.is_regular_file( ) and file_entry.path( ).extension( ) == ".glsl";
-	};
-
-	//	file stem paired with its text content
-	inline constexpr auto read_stem_text = [ ]( const auto& file_entry ) -> pair< string, string >
-	{
-		const text_file file( file_entry.path( ) );
-		ensure( file.exists( ), "unable to read figure file: " + file_entry.path( ).string( ) );
-		return	pair{ file.name( ), file.content( ) };
 	};
 
 
@@ -289,9 +296,19 @@ namespace demo {
 				__using( ::std::filesystem::, directory_iterator, is_directory )
 				ensure( is_directory( base_path ), "unable to open figure directory: " + base_path );
 
+				//	file predicate selecting the glsl evaluator files of a figure directory
 				map< string, string > text_by_name = directory_iterator( base_path )
-					|	filter( is_glsl_file )
-					|	transform( read_stem_text )
+					|	filter( [ ]( const auto& file_entry )
+						{
+							return	file_entry.is_regular_file( ) and file_entry.path( ).extension( ) == ".glsl";
+						} )
+					//	file stem paired with its text content
+					|	transform( [ ]( const auto& file_entry ) -> pair< string, string >
+						{
+							const text_file file( file_entry.path( ) );
+							ensure( file.exists( ), "unable to read figure file: " + file_entry.path( ).string( ) );
+							return	pair{ file.name( ), file.content( ) };
+						} )
 					|	to;
 
 				ensure( not text_by_name.empty( ), "no figure file found in: " + base_path );
@@ -408,7 +425,7 @@ namespace demo {
 		}
 
 		auto normal( ) const noexcept -> direction
-		{ return normalize( cross( m_vertices[ 1 ] - m_vertices[ 0 ], m_vertices[ 2 ] - m_vertices[ 0 ]) ) | to; }
+		{ return normalize( cross( m_vertices[ 1 ] - m_vertices[ 0 ], m_vertices[ 2 ] - m_vertices[ 0 ] ) ) | to; }
 		auto normal( const direction& value ) noexcept -> void
 		{
 			__using( ::std::numbers::, pi_v )
@@ -532,7 +549,7 @@ namespace demo {
 			,m_window( "glsl figures", { opengl, resizable } )
 			,m_context( m_window )
 			,m_environment( { 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f )
-			,m_camera( 2.0f, 1.5f )
+			,m_camera( 2.0f, 1.5f, 1.5f )
 			,m_figures( )
 			,m_vertex_array( )
 			,m_loader( )
@@ -545,7 +562,7 @@ namespace demo {
 			m_vertex_array.bind( );
 			m_shader_program.use( );
 
-			m_camera.view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
+			m_camera.view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, vertical_axis );
 
 			m_figures.write< figure::trait::sphere >(
 				 m_loader[ string( identifier_of( ^^figure::trait::sphere ) ) ].m_type_id
@@ -600,11 +617,19 @@ namespace demo {
 		__using_alias( ::game::, fps )
 		__using_alias( ::sak::sdl3::opengl::, context )
 
-		struct key_movement
+		//	one input channel and the value it applies, the movement axes followed by the yaw direction
+		struct key_effect
+		{
+			size_t	m_channel;
+			float	m_value;
+		};
+
+		//	physical key and the effect it drives with and without shift
+		struct key_binding
 		{
 			SDL_Keycode	m_key;
-			size_t		m_axis;
-			float		m_value;
+			key_effect	m_plain;
+			key_effect	m_shifted;
 		};
 
 		struct storage_slot
@@ -614,11 +639,16 @@ namespace demo {
 			bindable*	m_binding;
 		};
 
-		static constexpr array< key_movement, 4 > m_bindings{ {
-			 { SDLK_W, 1, 1.0f }
-			,{ SDLK_S, 1, -1.0f }
-			,{ SDLK_A, 0, -1.0f }
-			,{ SDLK_D, 0, 1.0f }
+		static constexpr size_t m_right_axis{ 0 };
+		static constexpr size_t m_up_axis{ 1 };
+		static constexpr size_t m_forward_axis{ 2 };
+		static constexpr size_t m_yaw_axis{ 3 };
+
+		static constexpr array< key_binding, 4 > m_bindings{ {
+			 { SDLK_A, { m_yaw_axis, -1.0f }, { m_right_axis, -1.0f } }
+			,{ SDLK_D, { m_yaw_axis,  1.0f }, { m_right_axis,  1.0f } }
+			,{ SDLK_W, { m_forward_axis,  1.0f }, { m_up_axis,  1.0f } }
+			,{ SDLK_S, { m_forward_axis, -1.0f }, { m_up_axis, -1.0f } }
 		} };
 
 		application	m_application;
@@ -642,7 +672,9 @@ namespace demo {
 		shader::table	m_shaders;
 		program	m_shader_program;
 		fps		m_frame_limiter{ 60 };
+		//	local movement ordered as right, up and forward
 		velocity	m_velocity{ };
+		float		m_yaw_direction{ 0.0f };
 		shared_ptr< window_handler >	m_window_handler;
 
 		auto indexed_slots( ) const noexcept { return m_storage_slots | enumerate; }
@@ -670,11 +702,20 @@ namespace demo {
 				slot.m_binding->bind( index );
 		}
 
+		//	map a movement axis or the yaw channel to its state slot
+		auto channel( const size_t index ) noexcept -> float&
+		{ return index == m_yaw_axis ? m_yaw_direction : m_velocity[ index ]; }
+
+		//	bind or release one input channel
+		auto apply( const key_effect& effect, const bool pressed ) -> void
+		{ channel( effect.m_channel ) = pressed ? effect.m_value : 0.0f; }
+
 		auto update( const float delta_seconds ) -> void
 		{
-			if( m_velocity == zero )
+			if( m_velocity == zero and m_yaw_direction == 0.0f )
 				return;
 			m_camera.move( m_velocity, delta_seconds );
+			m_camera.rotate( m_yaw_direction, delta_seconds );
 			m_camera.flush( );
 		}
 	};
@@ -692,22 +733,28 @@ namespace demo {
 
 	auto window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
 	{
-		if( event.key == SDLK_ESCAPE )
+		if( event.key == SDLK_ESCAPE or event.key == SDLK_Q )
 			m_owner.m_application.quit( );
 		else if( event.key == SDLK_F11 and not event.repeat )
 			m_owner.m_window.toggle_fullscreen( );
-		else if( const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_movement::m_key ); found not_eq m_owner.m_bindings.end( ) )
-			m_owner.m_velocity[ found->m_axis ] = found->m_value;
+		else if( const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_binding::m_key ); found not_eq m_owner.m_bindings.end( ) )
+			m_owner.apply( ( event.mod bitand SDL_KMOD_SHIFT ) not_eq 0 ? found->m_shifted : found->m_plain, true );
 	}
 
 	auto window_handler::key_up( const SDL_KeyboardEvent& event ) -> void
 	{
-		const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_movement::m_key );
-		if( found not_eq m_owner.m_bindings.end( ) and m_owner.m_velocity[ found->m_axis ] == found->m_value )
-			m_owner.m_velocity[ found->m_axis ] = 0.0f;
+		const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_binding::m_key );
+		if( found == m_owner.m_bindings.end( ) )
+			return;
+		for( const auto& effect : array{ found->m_plain, found->m_shifted } )
+			m_owner.apply( effect, false );
 	}
 
-	auto window_handler::focus_lost( ) -> void { m_owner.m_velocity = { }; }
+	auto window_handler::focus_lost( ) -> void
+	{
+		m_owner.m_velocity = { };
+		m_owner.m_yaw_direction = 0.0f;
+	}
 
 
 } 
@@ -722,7 +769,9 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 	if( contains( arguments, { "-h", "--help" } ) )
 		return	println(
 			"this executable renders figures through the agnostic pipeline;\n"
-			"use w a s d to move the camera, f11 toggles fullscreen and escape quits"
+			"w and s move forward and back, a and d turn left and right\n"
+			"shift with a or d strafes, shift with w or s moves up or down\n"
+			"f11 toggles fullscreen and q or escape quits"
 		), exit_success;
 
 	__using( ::demo::, demo_logic )
