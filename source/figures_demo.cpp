@@ -31,7 +31,6 @@ namespace demo {
 		,map
 		,pair
 		,regex
-		,remove_cvref_t
 		,shared_ptr
 		,size_t
 		,string_view
@@ -39,6 +38,7 @@ namespace demo {
 		,tuple
 		,tuple_size_v
 	)
+	__using( ::std::meta::, identifier_of )
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::fso::, text_file )
 	__using( ::sak::math::
@@ -205,22 +205,6 @@ namespace demo {
 	};
 
 
-	//	identifier of a figure trait read from its reflection token instead of a repeated string literal
-	template< typename t_type >
-	consteval auto evaluator_identifier( ) noexcept -> string_view
-	{
-		__using( ::std::meta::, identifier_of )
-		return	identifier_of( ^^t_type );
-	}
-
-
-	//	close an injected region by mapping the next line back onto the template
-	auto restored_diagnostics( const string& content, const size_t marker_line ) -> string
-	{
-		return	content + "\n#line " + to_string( marker_line + 1uz );
-	}
-
-
 	//	the figure concept: split ssbo payloads, compile-time traits, loader of two-region glsl files and host storage
 	struct figure
 	{
@@ -253,10 +237,6 @@ namespace demo {
 
 		//	every registered trait, each one named by its own identifier
 		static constexpr tuple traits{ trait::sphere{ }, trait::triangle{ } };
-
-		//	apply one per-trait mapping across the whole registered set
-		template< typename t_mapping >
-		static constexpr auto map_traits( const t_mapping& mapping ) { return apply( mapping, traits ); }
 
 		//	glsl evaluators loaded from individual files, keyed by file stem with deterministic type ids
 		class loader
@@ -361,7 +341,7 @@ namespace demo {
 				m_data.reserve( m_data.count( ) + t_trait::m_parameter_count );
 
 				m_entries.push_back( {
-					 figure_loader[ string( evaluator_identifier< t_trait >( ) ) ].m_type_id
+					 figure_loader[ string( identifier_of( ^^t_trait ) ) ].m_type_id
 					,static_cast< GLuint >( m_data.count( ) )
 				} );
 				m_base.push_back( { world_position, tint } );
@@ -402,17 +382,29 @@ namespace demo {
 			shader::storage_buffer< payload::data >		m_data;
 		};
 
-		static auto declaration_block( const loader::table::value_type& source_entry ) -> const string& { return source_entry.second.m_declarations; }
+		//	join one rendered section of figure blocks and map it back onto the template line
+		template< typename t_view >
+		static auto restored_section(
+			 const t_view& blocks
+			,const size_t marker_line
+			,const string& separator
+			,const string& prefix = { }
+			,const string& suffix = { }
+		) -> string
+		{
+			return	prefix
+				+ string( blocks | join_with( string( separator ) ) | to )
+				+ suffix
+				+ "\n#line " + to_string( marker_line + 1uz );
+		}
 
 		//	all per-type struct and ssbo constructor declarations emitted before main
 		static auto declarations( const loader& figure_loader, const size_t marker_line ) -> string
 		{
-			return	restored_diagnostics(
-				string( figure_loader.figures( )
-					|	transform( declaration_block )
-					|	join_with( string{ "\n\n" } )
-					|	to )
+			return	restored_section(
+				 figure_loader.figures( ) | values | transform( &loader::entry::m_declarations )
 				,marker_line
+				,"\n\n"
 			);
 		}
 
@@ -431,25 +423,24 @@ namespace demo {
 		//	integer switch dispatching on the type id assigned by the loader
 		static auto dispatch( const loader& figure_loader, const size_t marker_line ) -> string
 		{
-			return	restored_diagnostics(
-				 "\t\tswitch( entry.type_id )\n\t\t{\n"
-				+ string( figure_loader.figures( )
-					|	transform( dispatch_case )
-					|	join_with( string{ "\n" } )
-					|	to )
-				+ "\n\t\t}"
+			return	restored_section(
+				 figure_loader.figures( ) | transform( dispatch_case )
 				,marker_line
+				,"\n"
+				,"\t\tswitch( entry.type_id )\n\t\t{\n"
+				,"\n\t\t}"
 			);
 		}
 
 		//	assert every registered trait has a loaded evaluator
 		static auto ensure_sources( const loader& figure_loader ) -> void
 		{
-			map_traits( [ & ]( const is_figure_trait auto&... descriptor )
+			apply( [ & ]< is_figure_trait... t_type >( const t_type&... )
 			{
-				for( const string_view name : array{ evaluator_identifier< remove_cvref_t< decltype( descriptor ) > >( )... } )
+				for( const string_view name : array{ identifier_of( ^^t_type )... } )
 					ensure( contains( figure_loader.figures( ), string( name ) ), "missing figure evaluator: " + string( name ) );
-			} );
+			}
+			,traits );
 		}
 	};
 
@@ -476,9 +467,6 @@ namespace demo {
 		explicit vertex_shape( const data& vertices ) noexcept
 			:m_vertices( vertices )
 		{ }
-
-		auto vertices( ) const noexcept -> const data& { return m_vertices; }
-		auto vertices( const data& value ) noexcept -> void { m_vertices = value; }
 
 		template< typename t_mapping >
 		auto for_each( const t_mapping& mapping ) noexcept -> void
