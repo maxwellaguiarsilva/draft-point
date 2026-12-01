@@ -57,7 +57,7 @@ namespace demo {
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, application, window )
 	__using( ::sak::string_tools::, placeholder )
-	__using( ::std::ranges::, count, find )
+	__using( ::std::ranges::, count, find, for_each )
 	__using( ::std::views::
 		,concat
 		,filter
@@ -433,18 +433,11 @@ namespace demo {
 			:m_vertices( vertices )
 		{ }
 
-		template< typename t_mapping >
-		auto for_each( const t_mapping& mapping ) noexcept -> void
-		{
-			for( auto& item : m_vertices )
-				mapping( item );
-		}
-
 		auto position( ) const noexcept -> ::demo::position { return *fold_left_first( m_vertices, plus ) / 3; }
 		auto position( const ::demo::position& value ) noexcept -> void
 		{
 			const ::demo::position offset = value - position( );
-			for_each( [ & ]( ::demo::position& item ) { item += offset; } );
+			for_each( m_vertices, [ & ]( ::demo::position& item ) { item += offset; } );
 		}
 
 		auto normal( ) const noexcept -> direction
@@ -466,7 +459,7 @@ namespace demo {
 			const direction axis = is_opposite ? orthogonal_axis( current ) : normalize( cross( current, target ) ) | to;
 			const float angle = is_opposite ? pi_v< float > : arccosine( cosine_angle );
 			const ::demo::position center = position( );
-			for_each( [ & ]( ::demo::position& item ) { item = ( center + rotate( item - center, axis, angle ) ) | to; } );
+			for_each( m_vertices, [ & ]( ::demo::position& item ) { item = ( center + rotate( item - center, axis, angle ) ) | to; } );
 		}
 
 		auto parameters( ) const noexcept -> array< float, descriptor::m_parameter_count >
@@ -533,11 +526,7 @@ namespace demo {
 
 		const string fragment_name( name_of( fragment ) );
 		auto sections = shader::split_sections( template_file.content( ) );
-		sections.at( fragment_name ) = assemble_fragment(
-			 sections.at( fragment_name )
-			,loader
-			,binding_values
-		);
+		sections.at( fragment_name ) = assemble_fragment( sections.at( fragment_name ), loader, binding_values );
 		return	shader::compile( sections );
 	}
 
