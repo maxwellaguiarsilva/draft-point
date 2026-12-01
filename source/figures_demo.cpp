@@ -54,7 +54,7 @@ namespace demo {
 		,plus
 		,rotate
 	)
-	__using( ::sak::opengl::, program, shader, vertex_array )
+	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
 	__using( ::sak::ranges::
 		,contains
 		,fold_left_first
@@ -97,7 +97,7 @@ namespace demo {
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
 
-		auto slot( const GLint index ) -> void { m_buffer.slot( index ); }
+		auto storage( ) noexcept -> bindable& { return m_buffer; }
 
 	private:
 		//	scene-wide values, transferred as flat floats and assembled manually on the gpu
@@ -153,7 +153,7 @@ namespace demo {
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
 
-		auto slot( const GLint index ) -> void { m_buffer.slot( index ); }
+		auto storage( ) noexcept -> bindable& { return m_buffer; }
 
 	private:
 		//	world-space pixel vectors derived from the orientation basis and the pixel scale
@@ -398,9 +398,9 @@ namespace demo {
 				m_data.flush( );
 			}
 
-			auto entries_slot( const GLint index ) -> void { m_entries.slot( index ); }
-			auto base_slot( const GLint index ) -> void { m_base.slot( index ); }
-			auto data_slot( const GLint index ) -> void { m_data.slot( index ); }
+			auto entries( ) noexcept -> bindable& { return m_entries; }
+			auto base( ) noexcept -> bindable& { return m_base; }
+			auto data( ) noexcept -> bindable& { return m_data; }
 
 		private:
 			shader::storage_buffer< payload::entry >	m_entries;
@@ -715,7 +715,7 @@ namespace demo {
 		{
 			string	m_placeholder;
 			string	m_block_name;
-			void ( * m_assign )( demo_logic&, GLint );
+			bindable*	m_binding;
 		};
 
 		static constexpr array< key_movement, 4 > m_bindings{ {
@@ -736,27 +736,27 @@ namespace demo {
 			{
 				 "binding-environment"
 				,"environment_buffer"
-				,[ ]( demo_logic& owner, const GLint index ) { owner.m_environment.slot( index ); }
+				,&m_environment.storage( )
 			}
 			,{
 				 "binding-camera"
 				,"camera_buffer"
-				,[ ]( demo_logic& owner, const GLint index ) { owner.m_camera.slot( index ); }
+				,&m_camera.storage( )
 			}
 			,{
 				 "binding-figure-entry"
 				,"figure_entry_buffer"
-				,[ ]( demo_logic& owner, const GLint index ) { owner.m_figures.entries_slot( index ); }
+				,&m_figures.entries( )
 			}
 			,{
 				 "binding-figure-base"
 				,"figure_base_buffer"
-				,[ ]( demo_logic& owner, const GLint index ) { owner.m_figures.base_slot( index ); }
+				,&m_figures.base( )
 			}
 			,{
 				 "binding-figure-data"
 				,"figure_data_buffer"
-				,[ ]( demo_logic& owner, const GLint index ) { owner.m_figures.data_slot( index ); }
+				,&m_figures.data( )
 			}
 		} };
 		static_assert( tuple_size_v< decltype( m_storage_slots ) > <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
@@ -791,7 +791,7 @@ namespace demo {
 		auto assign_slots( ) -> void
 		{
 			for( const auto& [ index, slot ] : indexed_slots( ) )
-				slot.m_assign( *this, index );
+				slot.m_binding->bind( index );
 		}
 
 		auto update( const float delta_seconds ) -> void
