@@ -43,7 +43,7 @@ Every evaluation block runs inside its own `case` in `main( )` after the base pr
 
 - On a hit, write `result = hit_result( true, hit_distance, hit_normal )`.
 - On a miss, leave `result` at `no_hit( )`.
-- `main( )` retains the closest hit with `result.hit && result.hit_distance > 0.0 && result.hit_distance < best_distance` and shades `best_color.rgb` once after the loop with `s_environment.ambient + s_environment.volume * abs( dot( direction, best_hit.hit_normal ) )`.
+- `main( )` retains the closest hit with `result.hit && between_exclusive( result.hit_distance, 0.0, best_distance )` and shades `best_color.rgb` once after the loop with `s_environment.ambient + s_environment.volume * abs( dot( direction, best_hit.hit_normal ) )`.
 
 ## Base and Offset Addressing
 
@@ -62,6 +62,8 @@ The fragment template provides these helpers to both regions:
 | `vec3_from( data, index )` | Reads three consecutive floats as a `vec3` |
 | `vec4_from( data, index )` | Reads four consecutive floats as a `vec4` |
 | `square( value )` | Squares one value |
+| `between( value, first, second )` | Inclusive range test: `value >= first` and `value <= second` |
+| `between_exclusive( value, first, second )` | Exclusive range test: `value > first` and `value < second` |
 | `rotated_1( value )` | Cyclic shift `yzx` |
 | `rotated_2( value )` | Cyclic shift `zxy` |
 | `min_axis( value )` | Smallest component |

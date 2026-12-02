@@ -26,6 +26,8 @@ out vec4 final_color;
 #define vec3_from( data, index ) vec3( data[ ( index ) ], data[ ( index ) + 1u ], data[ ( index ) + 2u ] )
 #define vec4_from( data, index ) vec4( data[ ( index ) ], data[ ( index ) + 1u ], data[ ( index ) + 2u ], data[ ( index ) + 3u ] )
 #define square( value ) ( ( value ) * ( value ) )
+#define between( value, first, second ) ( ( value ) >= ( first ) && ( value ) <= ( second ) )
+#define between_exclusive( value, first, second ) ( ( value ) > ( first ) && ( value ) < ( second ) )
 
 struct environment
 {
@@ -127,7 +129,7 @@ void main( )
 			continue;
 		hit_result	result = no_hit( );
 {{figure-dispatch}}
-		if( result.hit && result.hit_distance > 0.0 && result.hit_distance < best_distance )
+		if( result.hit && between_exclusive( result.hit_distance, 0.0, best_distance ) )
 		{
 			best_distance = result.hit_distance;
 			best_hit = result;
