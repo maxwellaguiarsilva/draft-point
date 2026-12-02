@@ -93,8 +93,12 @@ namespace demo {
 		//	world frame from the eye, the sight direction and an up hint
 		auto view( const position& eye, const direction& sight, const direction& up_hint ) noexcept -> void
 		{
-			m_buffer[ 0 ].m_position = eye;
-			orient( sight, up_hint );
+			auto& slot = m_buffer[ 0 ];
+			const direction forward = normalize( sight ) | to;
+			const direction right = normalize( cross( up_hint, forward ) ) | to;
+			slot.m_position = eye;
+			slot.m_orientation = { right, cross( forward, right ) | to, forward };
+			update_pixel_vectors( );
 		}
 
 		//	world-space size of one pixel, derived from the screen and the projection
@@ -114,9 +118,15 @@ namespace demo {
 			) * ( m_speed * delta_seconds );
 		}
 
+		//	rotate the whole orientation basis around the given axis, keeping pitch, yaw and roll
 		auto turn( const direction& rotation, const float delta_seconds ) noexcept -> void
 		{
-			orient( rotate( m_buffer[ 0 ].m_orientation.back( ), rotation, m_rotation_rate * delta_seconds ) | to, { 0.0f, 1.0f, 0.0f } );
+			auto& slot = m_buffer[ 0 ];
+			slot.m_orientation = slot.m_orientation
+				|	lazy_transform( bind_back( rotate, rotation, m_rotation_rate * delta_seconds ) )
+				|	lazy_transform( to )
+				|	to;
+			update_pixel_vectors( );
 		}
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
@@ -124,15 +134,6 @@ namespace demo {
 		auto storage( ) noexcept -> bindable& { return m_buffer; }
 
 	private:
-		//	rebuild the orientation basis and the pixel vectors from a sight direction and an up hint
-		auto orient( const direction& sight, const direction& up_hint ) noexcept -> void
-		{
-			const direction forward = normalize( sight ) | to;
-			const direction right = normalize( cross( up_hint, forward ) ) | to;
-			m_buffer[ 0 ].m_orientation = { right, cross( forward, right ) | to, forward };
-			update_pixel_vectors( );
-		}
-
 		//	world-space pixel vectors derived from the orientation basis and the pixel scale
 		auto update_pixel_vectors( ) noexcept -> void
 		{
