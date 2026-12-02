@@ -34,28 +34,18 @@ namespace demo {
 	__using( ::std::meta::, identifier_of )
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::fso::, text_file )
-	using namespace ::sak::math;
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
 	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, application, window )
 	__using( ::sak::string_tools::, placeholder )
 	__using( ::std::ranges::, count, for_each )
-	__using( ::std::views::
-		,concat
-		,filter
-		,join
-		,join_with
-		,single
-		,transform
-		,values
-		,zip_transform
-	)
+	__using( ::std::views::, concat, filter, join, join_with, single, transform, values, zip_transform )
 	__using_alias( ::sak::g3f::, color, position, velocity )
 	__using_static( ::sak::g3f::, zero )
 	using	direction		=	::sak::g3f::point;
 	using	planar_point	=	::sak::g2f::point;
-	inline constexpr direction	vertical_axis{ 0.0f, 1.0f, 0.0f };
+	using	namespace	::sak::math;
 
 
 	class environment
@@ -124,17 +114,9 @@ namespace demo {
 			) * ( m_speed * delta_seconds );
 		}
 
-		//	yaw the sight direction around the rotation vector at the configured rotation rate
-		auto rotate( const direction& rotation, const float delta_seconds ) noexcept -> void
+		auto turn( const direction& rotation, const float delta_seconds ) noexcept -> void
 		{
-			orient(
-				 ::sak::math::rotate(
-					 m_buffer[ 0 ].m_forward
-					,rotation
-					,m_rotation_rate * delta_seconds
-				) | to
-				,vertical_axis
-			);
+			orient( rotate( m_buffer[ 0 ].m_forward, rotation, m_rotation_rate * delta_seconds ) | to, { 0.0f, 1.0f, 0.0f } );
 		}
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
@@ -281,11 +263,7 @@ namespace demo {
 
 				//	file predicate selecting the glsl evaluator files of a figure directory
 				map< string, string > text_by_name = directory_iterator( base_path )
-					|	filter( [ ]( const auto& file_entry )
-						{
-							return	file_entry.is_regular_file( ) and file_entry.path( ).extension( ) == ".glsl";
-						} )
-					//	file stem paired with its text content
+					|	filter( [ ]( const auto& entry ) { return entry.is_regular_file( ) and entry.path( ).extension( ) == ".glsl"; } )
 					|	transform( [ ]( const auto& file_entry ) -> pair< string, string >
 						{
 							const text_file file( file_entry.path( ) );
@@ -371,11 +349,11 @@ namespace demo {
 		{
 			const auto& [ name, item ] = source_entry;
 			return	"\t\t\tcase " + to_string( item.m_type_id ) + "u:\n"
-				+ "\t\t\t{\n"
-				+ "\t\t\t\t" + name + " figure_item = ssbo_" + name + "( entry.offset );\n"
-				+ item.m_evaluator
-				+ "\n\t\t\t}\n"
-				+ "\t\t\tbreak;";
+				+	"\t\t\t{\n"
+				+	"\t\t\t\t" + name + " figure_item = ssbo_" + name + "( entry.offset );\n"
+				+	item.m_evaluator
+				+	"\n\t\t\t}\n"
+				+	"\t\t\tbreak;";
 		}
 	};
 
@@ -545,7 +523,7 @@ namespace demo {
 			m_vertex_array.bind( );
 			m_shader_program.use( );
 
-			m_camera.view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, vertical_axis );
+			m_camera.view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
 
 			m_figures.write< figure::trait::sphere >(
 				 m_loader[ string( identifier_of( ^^figure::trait::sphere ) ) ].m_type_id
@@ -726,7 +704,7 @@ namespace demo {
 			if( m_velocity not_eq zero )
 				m_camera.move( m_velocity, delta_seconds );
 			if( m_rotation not_eq zero )
-				m_camera.rotate( m_rotation, delta_seconds );
+				m_camera.turn( m_rotation, delta_seconds );
 			m_camera.flush( );
 		}
 	};
