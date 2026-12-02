@@ -39,25 +39,13 @@ namespace demo {
 	__using( ::std::meta::, identifier_of )
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::fso::, text_file )
-	__using( ::sak::math::
-		,absolute
-		,arccosine
-		,clamp
-		,cross
-		,dot
-		,min
-		,minus
-		,multiplies
-		,normalize
-		,plus
-		,rotate
-	)
+	__using_sak_math
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
 	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, application, window )
 	__using( ::sak::string_tools::, placeholder )
-	__using( ::std::ranges::, count, find, for_each )
+	__using( ::std::ranges::, count, for_each )
 	__using( ::std::views::
 		,concat
 		,filter
@@ -141,14 +129,14 @@ namespace demo {
 			) * ( m_speed * delta_seconds );
 		}
 
-		//	yaw the sight direction around the world vertical axis at a signed rotation rate
-		auto rotate( const float yaw_direction, const float delta_seconds ) noexcept -> void
+		//	yaw the sight direction around the rotation vector at the configured rotation rate
+		auto rotate( const direction& rotation, const float delta_seconds ) noexcept -> void
 		{
 			orient(
 				 ::sak::math::rotate(
 					 m_buffer[ 0 ].m_forward
-					,vertical_axis
-					,m_rotation_rate * yaw_direction * delta_seconds
+					,rotation
+					,m_rotation_rate * delta_seconds
 				) | to
 				,vertical_axis
 			);
@@ -617,19 +605,19 @@ namespace demo {
 		__using_alias( ::game::, fps )
 		__using_alias( ::sak::sdl3::opengl::, context )
 
-		//	one input channel and the value it applies, the movement axes followed by the yaw direction
-		struct key_effect
+		//	one axis of a vector and the value a key writes into it
+		struct axis_effect
 		{
-			size_t	m_channel;
+			size_t	m_axis;
 			float	m_value;
 		};
 
-		//	physical key and the effect it drives with and without shift
+		//	physical key, the shift state that selects it and the axis effect it drives
 		struct key_binding
 		{
 			SDL_Keycode	m_key;
-			key_effect	m_plain;
-			key_effect	m_shifted;
+			bool		m_shifted;
+			axis_effect	m_effect;
 		};
 
 		struct storage_slot
@@ -639,16 +627,28 @@ namespace demo {
 			bindable*	m_binding;
 		};
 
+		//	axes of the local movement ordered as right, up and forward
 		static constexpr size_t m_right_axis{ 0 };
 		static constexpr size_t m_up_axis{ 1 };
 		static constexpr size_t m_forward_axis{ 2 };
-		static constexpr size_t m_yaw_axis{ 3 };
 
-		static constexpr array< key_binding, 4 > m_bindings{ {
-			 { SDLK_A, { m_yaw_axis, -1.0f }, { m_right_axis, -1.0f } }
-			,{ SDLK_D, { m_yaw_axis,  1.0f }, { m_right_axis,  1.0f } }
-			,{ SDLK_W, { m_forward_axis,  1.0f }, { m_up_axis,  1.0f } }
-			,{ SDLK_S, { m_forward_axis, -1.0f }, { m_up_axis, -1.0f } }
+		//	axis of the rotation around the vertical direction
+		static constexpr size_t m_yaw_axis{ 1 };
+
+		//	key bindings written only into the velocity vector
+		static constexpr array< key_binding, 6 > m_velocity_bindings{ {
+			 { SDLK_W, false, { m_forward_axis,  1.0f } }
+			,{ SDLK_S, false, { m_forward_axis, -1.0f } }
+			,{ SDLK_W, true,  { m_up_axis,       1.0f } }
+			,{ SDLK_S, true,  { m_up_axis,      -1.0f } }
+			,{ SDLK_A, true,  { m_right_axis,   -1.0f } }
+			,{ SDLK_D, true,  { m_right_axis,    1.0f } }
+		} };
+
+		//	key bindings written only into the rotation vector
+		static constexpr array< key_binding, 2 > m_rotation_bindings{ {
+			 { SDLK_A, false, { m_yaw_axis, -1.0f } }
+			,{ SDLK_D, false, { m_yaw_axis,  1.0f } }
 		} };
 
 		application	m_application;
@@ -672,9 +672,9 @@ namespace demo {
 		shader::table	m_shaders;
 		program	m_shader_program;
 		fps		m_frame_limiter{ 60 };
-		//	local movement ordered as right, up and forward
+		//	movement and rotation state, each driven by its own key bindings
 		velocity	m_velocity{ };
-		float		m_yaw_direction{ 0.0f };
+		direction	m_rotation{ };
 		shared_ptr< window_handler >	m_window_handler;
 
 		auto indexed_slots( ) const noexcept { return m_storage_slots | enumerate; }
@@ -702,20 +702,36 @@ namespace demo {
 				slot.m_binding->bind( index );
 		}
 
-		//	map a movement axis or the yaw channel to its state slot
-		auto channel( const size_t index ) noexcept -> float&
-		{ return index == m_yaw_axis ? m_yaw_direction : m_velocity[ index ]; }
+		//	write the axis effect of every binding the key activates, or clear every axis it drives
+		template< size_t t_count >
+		static auto write(
+			 direction& target
+			,const array< key_binding, t_count >& bindings
+			,const SDL_Keycode key
+			,const bool shifted
+			,const bool pressed
+		) -> void
+		{
+			for( const auto& binding : bindings )
+				if( binding.m_key == key and ( binding.m_shifted == shifted or not pressed ) )
+					target[ binding.m_effect.m_axis ] = pressed ? binding.m_effect.m_value : 0.0f;
+		}
 
-		//	bind or release one input channel
-		auto apply( const key_effect& effect, const bool pressed ) -> void
-		{ channel( effect.m_channel ) = pressed ? effect.m_value : 0.0f; }
+		//	press or release the axis effects of both vectors for one key event
+		auto apply( const SDL_Keycode key, const bool shifted, const bool pressed ) -> void
+		{
+			write( m_velocity, m_velocity_bindings, key, shifted, pressed );
+			write( m_rotation, m_rotation_bindings, key, shifted, pressed );
+		}
 
 		auto update( const float delta_seconds ) -> void
 		{
-			if( m_velocity == zero and m_yaw_direction == 0.0f )
+			if( m_velocity == zero and m_rotation == zero )
 				return;
-			m_camera.move( m_velocity, delta_seconds );
-			m_camera.rotate( m_yaw_direction, delta_seconds );
+			if( m_velocity not_eq zero )
+				m_camera.move( m_velocity, delta_seconds );
+			if( m_rotation not_eq zero )
+				m_camera.rotate( m_rotation, delta_seconds );
 			m_camera.flush( );
 		}
 	};
@@ -737,23 +753,17 @@ namespace demo {
 			m_owner.m_application.quit( );
 		else if( event.key == SDLK_F11 and not event.repeat )
 			m_owner.m_window.toggle_fullscreen( );
-		else if( const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_binding::m_key ); found not_eq m_owner.m_bindings.end( ) )
-			m_owner.apply( ( event.mod bitand SDL_KMOD_SHIFT ) not_eq 0 ? found->m_shifted : found->m_plain, true );
+		else
+			m_owner.apply( event.key, ( event.mod bitand SDL_KMOD_SHIFT ) not_eq 0, true );
 	}
 
-	auto window_handler::key_up( const SDL_KeyboardEvent& event ) -> void
-	{
-		const auto found = find( m_owner.m_bindings, event.key, &demo_logic::key_binding::m_key );
-		if( found == m_owner.m_bindings.end( ) )
-			return;
-		for( const auto& effect : array{ found->m_plain, found->m_shifted } )
-			m_owner.apply( effect, false );
-	}
+	//	releasing a key clears every axis it drives regardless of the shift state
+	auto window_handler::key_up( const SDL_KeyboardEvent& event ) -> void { m_owner.apply( event.key, false, false ); }
 
 	auto window_handler::focus_lost( ) -> void
 	{
 		m_owner.m_velocity = { };
-		m_owner.m_yaw_direction = 0.0f;
+		m_owner.m_rotation = { };
 	}
 
 
