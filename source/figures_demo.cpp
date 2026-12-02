@@ -108,8 +108,9 @@ namespace demo {
 		auto move( const velocity& local, const float delta_seconds ) noexcept -> void
 		{
 			auto& slot = m_buffer[ 0 ];
+			const auto& [ right, up ] = slot.m_screen_axes;
 			slot.m_position += *fold_left_first(
-				 zip_transform( multiplies, array{ slot.m_right, slot.m_up, slot.m_forward }, local )
+				 zip_transform( multiplies, array{ right, up, slot.m_forward }, local )
 				,plus
 			) * ( m_speed * delta_seconds );
 		}
@@ -128,9 +129,10 @@ namespace demo {
 		auto orient( const direction& sight, const direction& up_hint ) noexcept -> void
 		{
 			auto& slot = m_buffer[ 0 ];
+			auto& [ right, up ] = slot.m_screen_axes;
 			slot.m_forward = normalize( sight ) | to;
-			slot.m_right = normalize( cross( up_hint, slot.m_forward ) ) | to;
-			slot.m_up = cross( slot.m_forward, slot.m_right ) | to;
+			right = normalize( cross( up_hint, slot.m_forward ) ) | to;
+			up = cross( slot.m_forward, right ) | to;
 			update_pixel_vectors( );
 		}
 
@@ -138,21 +140,17 @@ namespace demo {
 		auto update_pixel_vectors( ) noexcept -> void
 		{
 			auto& slot = m_buffer[ 0 ];
-			slot.m_pixel_right = slot.m_right * m_pixel_scale;
-			slot.m_pixel_up = slot.m_up * m_pixel_scale;
+			slot.m_pixel_axes = slot.m_screen_axes * m_pixel_scale;
 		}
 
-		//	term deduplication that would alter this flat layout is held back
-		//	the naming rule applies only where it does not break the architecture
 		//	orientation basis plus the world-space contribution of one pixel of screen offset
+		//	screen and pixel pairs preserve the flat 18-float layout expected by the shader
 		struct payload
 		{
-			position	m_position;
-			direction	m_forward;
-			direction	m_right;
-			direction	m_up;
-			direction	m_pixel_right;
-			direction	m_pixel_up;
+			position				m_position;
+			direction				m_forward;
+			array< direction, 2 >	m_screen_axes;
+			array< direction, 2 >	m_pixel_axes;
 		};	//	total 18 floats
 
 		using	ssbo	=	shader::storage_buffer< payload >;
