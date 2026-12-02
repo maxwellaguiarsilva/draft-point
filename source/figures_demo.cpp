@@ -108,16 +108,15 @@ namespace demo {
 		auto move( const velocity& local, const float delta_seconds ) noexcept -> void
 		{
 			auto& slot = m_buffer[ 0 ];
-			const auto& [ right, up ] = slot.m_screen_axes;
 			slot.m_position += *fold_left_first(
-				 zip_transform( multiplies, array{ right, up, slot.m_forward }, local )
+				 zip_transform( multiplies, slot.m_orientation, local )
 				,plus
 			) * ( m_speed * delta_seconds );
 		}
 
 		auto turn( const direction& rotation, const float delta_seconds ) noexcept -> void
 		{
-			orient( rotate( m_buffer[ 0 ].m_forward, rotation, m_rotation_rate * delta_seconds ) | to, { 0.0f, 1.0f, 0.0f } );
+			orient( rotate( m_buffer[ 0 ].m_orientation.back( ), rotation, m_rotation_rate * delta_seconds ) | to, { 0.0f, 1.0f, 0.0f } );
 		}
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
@@ -128,11 +127,9 @@ namespace demo {
 		//	rebuild the orientation basis and the pixel vectors from a sight direction and an up hint
 		auto orient( const direction& sight, const direction& up_hint ) noexcept -> void
 		{
-			auto& slot = m_buffer[ 0 ];
-			auto& [ right, up ] = slot.m_screen_axes;
-			slot.m_forward = normalize( sight ) | to;
-			right = normalize( cross( up_hint, slot.m_forward ) ) | to;
-			up = cross( slot.m_forward, right ) | to;
+			const direction forward = normalize( sight ) | to;
+			const direction right = normalize( cross( up_hint, forward ) ) | to;
+			m_buffer[ 0 ].m_orientation = { right, cross( forward, right ) | to, forward };
 			update_pixel_vectors( );
 		}
 
@@ -140,18 +137,16 @@ namespace demo {
 		auto update_pixel_vectors( ) noexcept -> void
 		{
 			auto& slot = m_buffer[ 0 ];
-			slot.m_pixel_axes = slot.m_screen_axes * m_pixel_scale;
+			slot.m_pixel_axes = slot.m_orientation * m_pixel_scale;
 		}
 
-		//	orientation basis plus the world-space contribution of one pixel of screen offset
-		//	screen and pixel pairs preserve the flat 18-float layout expected by the shader
+		//	position followed by the orientation basis and the pixel axes, both ordered as right, up and forward
 		struct payload
 		{
 			position				m_position;
-			direction				m_forward;
-			array< direction, 2 >	m_screen_axes;
-			array< direction, 2 >	m_pixel_axes;
-		};	//	total 18 floats
+			array< direction, 3 >	m_orientation;
+			array< direction, 3 >	m_pixel_axes;
+		};	//	total 21 floats
 
 		using	ssbo	=	shader::storage_buffer< payload >;
 		ssbo	m_buffer;

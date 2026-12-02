@@ -48,13 +48,14 @@ environment ssbo_environment( uint index )
 	);
 }
 
-//	orientation basis plus the world-space contribution of one pixel of screen offset
+//	position followed by the orientation basis and the pixel axes
+//	both axis arrays are ordered as right, up and forward
 struct camera
 {
 	vec3	position;
-	vec3	forward;
 	vec3	right;
 	vec3	up;
+	vec3	forward;
 	vec3	pixel_right;
 	vec3	pixel_up;
 };
