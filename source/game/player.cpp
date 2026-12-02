@@ -5,6 +5,7 @@
 
 
 #include <game/player.hpp>
+#include <sak/sak.hpp>
 
 
 namespace game {

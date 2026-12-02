@@ -4,7 +4,6 @@
 //	
 
 
-#include <vector>
 #include <sak/sak.hpp>
 #include <unistd.h>
 #include <sys/ioctl.h>

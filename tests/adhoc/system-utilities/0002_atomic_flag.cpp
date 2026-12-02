@@ -4,12 +4,10 @@
 //	
 
 
-#include <vector>
-#include <unistd.h>
-#include <sys/ioctl.h>
 #include <csignal>
-#include <atomic>
 #include <game/fps.hpp>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 
 __using( ::std::, println, atomic_flag )

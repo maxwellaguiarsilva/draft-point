@@ -4,11 +4,10 @@
 //	
 
 
-#include <vector>
-#include <unistd.h>
-#include <sys/ioctl.h>
-#include <signal.h>
 #include <game/fps.hpp>
+#include <signal.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 
 __using( ::std::, println )

@@ -5,8 +5,8 @@
 
 
 #include <game/game.hpp>
+#include <sak/sak.hpp>
 #include <tui/terminal.hpp>
-#include <sak/string.hpp>
 
 
 namespace game {

@@ -4,11 +4,10 @@
 //	
 
 
-#include <tui/renderer.hpp>
 #include <ranges>
+#include <sak/sak.hpp>
+#include <tui/renderer.hpp>
 #include <tui/terminal.hpp>
-#include <sak/using.hpp>
-#include <sak/ranges/transform.hpp>
 
 
 namespace tui {

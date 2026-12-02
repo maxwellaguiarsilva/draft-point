@@ -9,8 +9,8 @@
 #define header_guard_578639205
 
 
-#include <game/player.hpp>
 #include <game/fps.hpp>
+#include <game/player.hpp>
 
 
 namespace game {

@@ -4,9 +4,7 @@
 //	
 
 
-#include <vector>
 #include <sak/sak.hpp>
-#include <array>
 #include <random>
 #include <iostream>
 

@@ -10,14 +10,9 @@
 #define GLAD_GL_IMPLEMENTATION
 
 
-#include <sak/fso/text_file.hpp>
-#include <sak/opengl/program.hpp>
-#include <sak/opengl/vertex_array.hpp>
-#include <sak/ranges/fold_left_first.hpp>
-#include <sak/ranges/views/enumerate.hpp>
-#include <sak/sdl3/application.hpp>
-#include <sak/sdl3/opengl/context.hpp>
 #include <game/fps.hpp>
+#include <sak/opengl/opengl.hpp>
+#include <sak/sdl3/sdl3.hpp>
 
 
 namespace demo {
@@ -39,7 +34,7 @@ namespace demo {
 	__using( ::std::meta::, identifier_of )
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::fso::, text_file )
-	__using_sak_math
+	using namespace ::sak::math;
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
 	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )

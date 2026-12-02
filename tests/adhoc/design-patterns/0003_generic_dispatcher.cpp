@@ -4,8 +4,7 @@
 //	
 
 
-#include <format>
-#include <sak/pattern/dispatcher.hpp>
+#include <sak/sak.hpp>
 
 
 __using( ::std::

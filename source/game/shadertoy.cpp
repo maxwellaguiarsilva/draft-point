@@ -4,11 +4,10 @@
 //	
 
 
-#include <game/shadertoy.hpp>
-#include <tui/terminal.hpp>
-#include <sak/string.hpp>
-#include <sak/math/math.hpp>
 #include <chrono>
+#include <game/shadertoy.hpp>
+#include <sak/sak.hpp>
+#include <tui/terminal.hpp>
 
 
 namespace game {

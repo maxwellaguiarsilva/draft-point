@@ -9,8 +9,8 @@
 #define header_guard_794521060
 
 
-#include <tui/terminal.hpp>
 #include <game/renderer.hpp>
+#include <tui/terminal.hpp>
 
 
 namespace tui {

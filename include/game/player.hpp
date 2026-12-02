@@ -9,8 +9,8 @@
 #define header_guard_185813530
 
 
-#include <game/renderer.hpp>
 #include <game/direction.hpp>
+#include <game/renderer.hpp>
 
 
 namespace game {
