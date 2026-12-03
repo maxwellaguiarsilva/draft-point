@@ -21,6 +21,8 @@ out vec4 final_color;
 #define vec2_from( data, index ) vec2( data[ ( index ) ], data[ ( index ) + 1u ] )
 #define vec3_from( data, index ) vec3( data[ ( index ) ], data[ ( index ) + 1u ], data[ ( index ) + 2u ] )
 #define vec4_from( data, index ) vec4( data[ ( index ) ], data[ ( index ) + 1u ], data[ ( index ) + 2u ], data[ ( index ) + 3u ] )
+#define mat3_from( data, index ) mat3( vec3_from( data, ( index ) ), vec3_from( data, ( index ) + 3u ), vec3_from( data, ( index ) + 6u ) )
+#define mat3_op_vec3( matrix, operation, value ) mat3( ( matrix )[ 0 ] operation ( value ), ( matrix )[ 1 ] operation ( value ), ( matrix )[ 2 ] operation ( value ) )
 #define square( value ) ( ( value ) * ( value ) )
 #define between( value, first, second ) ( ( value ) >= ( first ) && ( value ) <= ( second ) )
 #define between_exclusive( value, first, second ) ( ( value ) > ( first ) && ( value ) < ( second ) )
