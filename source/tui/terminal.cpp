@@ -6,7 +6,6 @@
 
 #include <csignal>
 #include <iostream>
-#include <sak/sak.hpp>
 #include <sys/ioctl.h>	//	tiocgwinsz
 #include <tui/terminal.hpp>
 #include <unistd.h>		//	stdin_fileno, read
@@ -36,8 +35,7 @@ __using( ::sak::ranges::
 
 
 __using_inline( geometry::, left, top )
-__using_static( geometry::, zero )
-__using( ::sak::, format, is_inside_of )
+__using( ::sak::, format )
 __using( ::sak::pattern::, operator| )
 using	text_style	=	::tui::terminal::text_style;
 using	enum	text_style;
@@ -64,7 +62,7 @@ terminal::terminal( )
 	,m_foreground( 15 )
 	,m_background( 0 )
 {
-	ensure( tcgetattr( STDIN_FILENO, &m_original_termios ) == 0, m_error_messages | tcgetattr_failed );
+	tcgetattr( STDIN_FILENO, &m_original_termios );
 	query_size( false );
 
 	clear_screen( true );
@@ -194,12 +192,10 @@ auto terminal::style( text_style new_style ) -> void
 auto terminal::query_size( const bool notify ) -> geometry::size
 {
 	winsize window_size;
-	ensure( ioctl( STDOUT_FILENO, TIOCGWINSZ, &window_size ) == 0, m_error_messages | ioctl_failed );
+	ioctl( STDOUT_FILENO, TIOCGWINSZ, &window_size );
 
 	const auto start	=	geometry::position{ 1, 1 };
 	const auto end		=	geometry::size{ window_size.ws_col, window_size.ws_row };
-	ensure( end not_eq zero, m_error_messages | ioctl_failed );
-	ensure( is_inside_of( start, end ), "invalid terminal size" );
 
 	{
 		auto lock = lock_guard( m_mutex );

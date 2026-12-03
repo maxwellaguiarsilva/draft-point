@@ -28,4 +28,5 @@ This project is an educational exploration with the following guidelines:
 - Never explicitly and redundantly redeclare what is already happening through transitivity of the consuming element. Example: a class that has unique_ptr does not need to explicitly delete the copy constructor. It is forbidden to perform a static cast unless the compiler reports an error and forces you to do so ( the compiler error must actually occur to allow inclusion in the code ).
 - When creating a temporary/ephemeral C++ test unit, prefer using mcp tool `cpp_create_test` with the adhoc flag + `cpp_compile`, instead of `/tmp/ + manual command g++`.
 - If you don't know how to produce program code that is geometrically and mathematically abstract—independent of dimensions—then, do not create the code and abort the task. Creating code without this principle generates technical debt to clean up code that adds nothing to the project. Never propose or suggest non-abstract code as a solution for anything; it's worth less than zero in this project.
+- Do not include any ensure or static_assert unless the user explicitly requests it.
 

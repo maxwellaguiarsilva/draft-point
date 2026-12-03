@@ -8,8 +8,6 @@
 
 from pathlib import Path
 
-from sak.common import ensure
-
 
 marker = "//\t__expand64__"
 level_count = 64
@@ -120,9 +118,7 @@ def build_expansion( family: dict ) -> str:
 
 def apply_family( family: dict ) -> str:
     file_path = project_root / family[ "file_path" ]
-    ensure( file_path.exists( ), f"missing header file: {file_path}" )
     line_list = file_path.read_text( ).split( "\n" )
-    ensure( marker in line_list, f"missing marker in {file_path}" )
     marker_index = line_list.index( marker )
     end_index = line_list.index( "#endif", marker_index )
     new_line_list = line_list[ : marker_index + 1 ] + build_expansion( family ).split( "\n" ) + [ "", "" ] + line_list[ end_index: ]

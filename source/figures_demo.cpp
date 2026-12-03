@@ -31,13 +31,12 @@ namespace demo {
 		,size_t
 		,string_view
 		,to_string
-		,tuple_size_v
 	)
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::, format )
 	__using( ::sak::fso::, text_file )
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
-	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
+	__using( ::sak::ranges::, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, application, window )
 	__using( ::sak::string_tools::, placeholder )
@@ -170,20 +169,16 @@ namespace demo {
 	//	the file stem is the key and a directory cannot hold two files with the same stem and extension
 	auto load_glsl_table( const string& base_path ) -> table
 	{
-		__using( ::std::filesystem::, directory_iterator, is_directory )
-		ensure( is_directory( base_path ), "unable to open glsl directory: " + base_path );
+		__using( ::std::filesystem::, directory_iterator )
 
 		table documents = directory_iterator( base_path )
 			|	filter( [ ]( const auto& entry ) { return entry.is_regular_file( ) and entry.path( ).extension( ) == ".glsl"; } )
 			|	transform( [ ]( const auto& file_entry ) -> pair< string, string >
 				{
 					const text_file file( file_entry.path( ) );
-					ensure( file.exists( ), "unable to read glsl file: " + file_entry.path( ).string( ) );
 					return	pair{ file.name( ), file.content( ) };
 				} )
 			|	to;
-
-		ensure( not documents.empty( ), "no glsl file found in: " + base_path );
 
 		return	documents;
 	}
@@ -332,7 +327,6 @@ namespace demo {
 	auto line_number_at( const string& source, const string& marker ) -> size_t
 	{
 		const size_t position = source.find( marker );
-		ensure( position < source.size( ), "missing glsl placeholder: " + marker );
 		return	1uz + count( string( source.data( ), position ), '\n' );
 	}
 
@@ -443,10 +437,8 @@ namespace demo {
 	) -> shader::table
 	{
 		const text_file template_file( shader_directory + "/figures.glsl" );
-		ensure( template_file.exists( ), "unable to read shader file: " + template_file.path( ).string( ) );
 
 		const text_file dispatch_file( shader_directory + "/dispatch-case.glsl" );
-		ensure( dispatch_file.exists( ), "unable to read shader file: " + dispatch_file.path( ).string( ) );
 
 		const string fragment_name( "fragment" );
 		auto sections = shader::split_sections( template_file.content( ) );
@@ -495,8 +487,6 @@ namespace demo {
 			,m_shader_program( m_shaders | values )
 			,m_window_handler( make_shared< window_handler >( *this ) )
 		{
-			verify_bindings( );
-
 			m_vertex_array.bind( );
 			m_shader_program.use( );
 
@@ -620,7 +610,6 @@ namespace demo {
 			,{ "figure_base_buffer"		,"figure_base_ssbo"		,"float"	,&m_figures.base( ) }
 			,{ "figure_data_buffer"		,"figure_data_ssbo"		,"float"	,&m_figures.data( ) }
 		} };
-		static_assert( tuple_size_v< decltype( m_storage_slots ) > <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
 
 		vertex_array	m_vertex_array;
 		figure::loader	m_loader;
@@ -651,15 +640,6 @@ namespace demo {
 					} )
 				|	join_with( string( "\n" ) )
 				|	to;
-		}
-
-		auto verify_bindings( ) const -> void
-		{
-			for( const auto& [ index, slot ] : indexed_slots( ) )
-				ensure(
-					 m_shader_program.storage_binding( slot.m_block_name ) == index
-					,"unexpected storage binding for: " + slot.m_block_name
-				);
 		}
 
 		auto assign_slots( ) -> void
