@@ -13,14 +13,11 @@ triangle ssbo_triangle( uint offset )
 	);
 }
 
-vec3 edge_functions( mat3 corners, vec3 normal )
-{
-	return	vec3(
-		 dot( cross( corners[ 1 ], corners[ 2 ] ), normal )
-		,dot( cross( corners[ 2 ], corners[ 0 ] ), normal )
-		,dot( cross( corners[ 0 ], corners[ 1 ] ), normal )
-	);
-}
+#define edge_functions( corners, normal ) vec3( \
+	 dot( cross( ( corners )[ 1 ], ( corners )[ 2 ] ), ( normal ) ) \
+	,dot( cross( ( corners )[ 2 ], ( corners )[ 0 ] ), ( normal ) ) \
+	,dot( cross( ( corners )[ 0 ], ( corners )[ 1 ] ), ( normal ) ) \
+)
 //	declarations
 
 //	evaluator
