@@ -62,7 +62,7 @@ terminal::terminal( )
 	,m_foreground( 15 )
 	,m_background( 0 )
 {
-	tcgetattr( STDIN_FILENO, &m_original_termios );
+	ensure( tcgetattr( STDIN_FILENO, &m_original_termios ) == 0, m_error_messages | tcgetattr_failed );
 	query_size( false );
 
 	clear_screen( true );
@@ -192,7 +192,7 @@ auto terminal::style( text_style new_style ) -> void
 auto terminal::query_size( const bool notify ) -> geometry::size
 {
 	winsize window_size;
-	ioctl( STDOUT_FILENO, TIOCGWINSZ, &window_size );
+	ensure( ioctl( STDOUT_FILENO, TIOCGWINSZ, &window_size ) == 0, m_error_messages | ioctl_failed );
 
 	const auto start	=	geometry::position{ 1, 1 };
 	const auto end		=	geometry::size{ window_size.ws_col, window_size.ws_row };
