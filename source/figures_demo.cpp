@@ -31,7 +31,6 @@ namespace demo {
 		,to_string
 		,tuple_size_v
 	)
-	__using( ::std::meta::, identifier_of )
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::fso::, text_file )
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
@@ -44,11 +43,12 @@ namespace demo {
 	__using_alias( ::sak::g3f::, color, position, velocity )
 	__using_static( ::sak::g3f::, zero )
 	using	direction		=	::sak::g3f::point;
+	using	geometry		=	::sak::g2i;
 	using	planar_point	=	::sak::g2f::point;
 	using	namespace	::sak::math;
 
 
-	class environment
+	class environment final : public window::listener
 	{
 	public:
 		environment(
@@ -59,7 +59,11 @@ namespace demo {
 		{ m_buffer[ 0 ] = { background, ambient, volume, { } }; }
 
 		//	half of the screen size in pixels
-		auto screen_size( const planar_point& value ) noexcept -> void { m_buffer[ 0 ].m_half_screen_size = value / 2.0f; }
+		auto pixel_resize( const geometry::size& new_size ) -> void override
+		{
+			m_buffer[ 0 ].m_half_screen_size = planar_point{ new_size } / 2.0f;
+			flush( );
+		}
 
 		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
 
@@ -80,9 +84,11 @@ namespace demo {
 	};
 
 
-	class camera
+	class camera final : public window::listener
 	{
 	public:
+		using	window::listener::move;
+
 		camera( const float focal, const float speed, const float rotation_rate )
 			:m_buffer( 1uz, 1uz )
 			,m_focal( focal )
@@ -102,20 +108,18 @@ namespace demo {
 		}
 
 		//	world-space size of one pixel, derived from the screen and the projection
-		auto viewport( const planar_point& screen_size ) noexcept -> void
+		auto pixel_resize( const geometry::size& new_size ) -> void override
 		{
-			m_pixel_scale = 2.0f / ( min( screen_size ) * m_focal );
+			m_pixel_scale = 2.0f / ( min( planar_point{ new_size } ) * m_focal );
 			update_pixel_vectors( );
+			flush( );
 		}
 
 		//	local movement expressed in the camera frame: right, up and forward
 		auto move( const velocity& local, const float delta_seconds ) noexcept -> void
 		{
 			auto& slot = m_buffer[ 0 ];
-			slot.m_position += *fold_left_first(
-				 zip_transform( multiplies, slot.m_orientation, local )
-				,plus
-			) * ( m_speed * delta_seconds );
+			slot.m_position += *fold_left_first( zip_transform( multiplies, slot.m_orientation, local ) ,plus ) * ( m_speed * delta_seconds );
 		}
 
 		//	rotate the whole orientation basis around the given axis, keeping pitch, yaw and roll
@@ -135,11 +139,7 @@ namespace demo {
 
 	private:
 		//	world-space pixel vectors derived from the orientation basis and the pixel scale
-		auto update_pixel_vectors( ) noexcept -> void
-		{
-			auto& slot = m_buffer[ 0 ];
-			slot.m_pixel_axes = slot.m_orientation * m_pixel_scale;
-		}
+		auto update_pixel_vectors( ) noexcept -> void { m_buffer[ 0 ].m_pixel_axes = m_buffer[ 0 ].m_orientation * m_pixel_scale; }
 
 		//	position followed by the orientation basis and the pixel axes, both ordered as right, up and forward
 		struct payload
@@ -163,10 +163,7 @@ namespace demo {
 
 	//	compile-time constraint requiring a figure trait to declare its parameter count
 	template< typename t_type >
-	concept is_figure_trait = requires
-	{
-		{ t_type::m_parameter_count } -> convertible_to< size_t >;
-	};
+	concept is_figure_trait = requires { { t_type::m_parameter_count } -> convertible_to< size_t >; };
 
 
 	//	the figure concept: split ssbo payloads, compile-time traits, loader of two-region glsl files and host storage
@@ -174,22 +171,9 @@ namespace demo {
 	{
 		struct payload
 		{
-			struct entry
-			{
-				GLuint	m_type_id;
-				GLuint	m_offset;
-			};
-
-			struct base
-			{
-				position	m_position;
-				color		m_color;
-			};	//	total 7 floats
-
-			struct data
-			{
-				float	m_value;
-			};
+			struct entry { GLuint m_type_id; GLuint m_offset; };
+			struct base { position m_position; color  m_color; };	//	total 7 floats
+			struct data { float m_value; };
 		};
 
 		//	compile-time descriptor carrying only the parameter count, its name is its identifier
@@ -203,23 +187,12 @@ namespace demo {
 		class loader
 		{
 		public:
-			struct entry
-			{
-				GLuint	m_type_id;
-				string	m_declarations;
-				string	m_evaluator;
-			};
+			struct entry { GLuint m_type_id; string m_declarations; string m_evaluator; };
 			using	table	=	map< string, entry >;
 
 			explicit loader( const string& base_path = shader_directory + "/figures" )
 				:m_figures( load( base_path ) )
 			{ }
-
-			auto operator[ ]( const string& name ) const -> const entry&
-			{
-				ensure( contains( m_figures, name ), "unknown figure evaluator: " + name );
-				return	m_figures.at( name );
-			}
 
 			auto figures( ) const noexcept -> const table& { return m_figures; }
 
@@ -456,13 +429,10 @@ namespace demo {
 		,const map< string, string >& binding_values
 	) -> shader::table
 	{
-		__using( ::sak::meta::, name_of )
-		using enum shader::type;
-
 		const text_file template_file( shader_directory + "/figures.glsl" );
 		ensure( template_file.exists( ), "unable to read shader file: " + template_file.path( ).string( ) );
 
-		const string fragment_name( name_of( fragment ) );
+		const string fragment_name( "fragment" );
 		auto sections = shader::split_sections( template_file.content( ) );
 		sections.at( fragment_name ) = assemble_fragment( sections.at( fragment_name ), loader, binding_values );
 		return	shader::compile( sections );
@@ -476,13 +446,10 @@ namespace demo {
 	class window_handler final : public window::listener
 	{
 	public:
-		using	geometry	=	::sak::g2i;
-
 		explicit window_handler( demo_logic& owner ) noexcept
 			:m_owner( owner )
 		{ }
 
-		void pixel_resize( const geometry::size& new_size ) override;
 		void key_down( const SDL_KeyboardEvent& event ) override;
 		void key_up( const SDL_KeyboardEvent& event ) override;
 		void focus_lost( ) override;
@@ -503,8 +470,8 @@ namespace demo {
 			:m_application( )
 			,m_window( "glsl figures", { opengl, resizable } )
 			,m_context( m_window )
-			,m_environment( { 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f )
-			,m_camera( 2.0f, 1.5f, 1.5f )
+			,m_environment( make_shared< environment >( color{ 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f ) )
+			,m_camera( make_shared< camera >( 2.0f, 1.5f, 1.5f ) )
 			,m_figures( )
 			,m_vertex_array( )
 			,m_loader( )
@@ -517,10 +484,10 @@ namespace demo {
 			m_vertex_array.bind( );
 			m_shader_program.use( );
 
-			m_camera.view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
+			m_camera->view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
 
 			m_figures.write< figure::trait::sphere >(
-				 m_loader[ string( identifier_of( ^^figure::trait::sphere ) ) ].m_type_id
+				 m_loader.figures( ).at( "sphere" ).m_type_id
 				,{ -1.00f, 0.0f, 1.0f }
 				,{ 1.0f, 0.0f, 0.0f, 1.0f }
 				,{ 0.40f }
@@ -533,24 +500,28 @@ namespace demo {
 			blue_triangle.position( { 0.00f, 0.0f, 1.0f } );
 			blue_triangle.normal( { 0.35f, 0.25f, -1.0f } );
 			m_figures.write< figure::trait::triangle >(
-				 m_loader[ string( identifier_of( ^^figure::trait::triangle ) ) ].m_type_id
+				 m_loader.figures( ).at( "triangle" ).m_type_id
 				,blue_triangle.position( )
 				,{ 0.0f, 0.0f, 1.0f, 1.0f }
 				,blue_triangle.parameters( )
 			);
 
-			m_environment.flush( );
-			m_camera.flush( );
+			m_environment->flush( );
+			m_camera->flush( );
 			m_figures.flush( );
 			assign_slots( );
 
-			( *m_window_handler ).pixel_resize( m_window.pixel_size( ) );
+			const auto screen_size = m_window.pixel_size( );
+			m_environment->pixel_resize( screen_size );
+			m_camera->pixel_resize( screen_size );
 		}
 
 		auto run( ) -> void
 		{
 			__using( ::std::chrono::, duration, high_resolution_clock )
 			m_window.listeners( ) += m_window_handler;
+			m_window.listeners( ) += m_environment;
+			m_window.listeners( ) += m_camera;
 
 			m_frame_limiter.compute( );
 			auto last_time = high_resolution_clock::now( );
@@ -621,13 +592,13 @@ namespace demo {
 		application	m_application;
 		window		m_window;
 		context		m_context;
-		environment	m_environment;
-		camera		m_camera;
+		shared_ptr< environment >	m_environment;
+		shared_ptr< camera >		m_camera;
 		figure::storage	m_figures;
 
 		array< storage_slot, 5 > m_storage_slots{ {
-			 { "binding-environment"	,"environment_buffer"	,&m_environment.storage( ) }
-			,{ "binding-camera"			,"camera_buffer"		,&m_camera.storage( ) }
+			 { "binding-environment"	,"environment_buffer"	,&m_environment->storage( ) }
+			,{ "binding-camera"			,"camera_buffer"		,&m_camera->storage( ) }
 			,{ "binding-figure-entry"	,"figure_entry_buffer"	,&m_figures.entries( ) }
 			,{ "binding-figure-base"	,"figure_base_buffer"	,&m_figures.base( ) }
 			,{ "binding-figure-data"	,"figure_data_buffer"	,&m_figures.data( ) }
@@ -696,23 +667,13 @@ namespace demo {
 			if( m_velocity == zero and m_rotation == zero )
 				return;
 			if( m_velocity not_eq zero )
-				m_camera.move( m_velocity, delta_seconds );
+				m_camera->move( m_velocity, delta_seconds );
 			if( m_rotation not_eq zero )
-				m_camera.turn( m_rotation, delta_seconds );
-			m_camera.flush( );
+				m_camera->turn( m_rotation, delta_seconds );
+			m_camera->flush( );
 		}
 	};
 
-
-	auto window_handler::pixel_resize( const geometry::size& new_size ) -> void
-	{
-		const auto screen_size = planar_point{ new_size };
-		m_owner.m_environment.screen_size( screen_size );
-		m_owner.m_environment.flush( );
-
-		m_owner.m_camera.viewport( screen_size );
-		m_owner.m_camera.flush( );
-	}
 
 	auto window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
 	{
