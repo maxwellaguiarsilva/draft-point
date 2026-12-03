@@ -15,6 +15,8 @@
 #include <sak/sdl3/sdl3.hpp>
 
 
+//	in this file, error validations are not a priority; the higher priority is that the code be abstract/generic
+
 namespace demo {
 
 	__using( ::std::
