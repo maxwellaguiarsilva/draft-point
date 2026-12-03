@@ -26,6 +26,8 @@ out vec4 final_color;
 #define square( value ) ( ( value ) * ( value ) )
 #define between( value, first, second ) ( ( value ) >= ( first ) && ( value ) <= ( second ) )
 #define between_exclusive( value, first, second ) ( ( value ) > ( first ) && ( value ) < ( second ) )
+#define denominator_threshold 1e-6
+#define maximum_distance 1e20
 
 struct environment
 {
@@ -112,7 +114,7 @@ void main( )
 
 	vec2	pixel_offset = gl_FragCoord.xy - s_environment.half_screen_size;
 	vec3	direction = normalize( s_camera.forward + s_camera.pixel_right * pixel_offset.x + s_camera.pixel_up * pixel_offset.y );
-	float	best_distance = 1e20;
+	float	best_distance = maximum_distance;
 	hit_result	best_hit = no_hit( );
 	vec4	best_color = s_environment.background_color;
 

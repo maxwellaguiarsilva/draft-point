@@ -1,9 +1,5 @@
 //	declarations
-struct triangle
-{
-	mat3	corners;
-	vec3	normal;
-};
+struct triangle { mat3 corners; vec3 normal; };
 
 triangle ssbo_triangle( uint offset )
 {
@@ -23,7 +19,7 @@ triangle ssbo_triangle( uint offset )
 //	evaluator
 {
 	float	denominator = dot( direction, figure_item.normal );
-	if( abs( denominator ) > 1e-6 )
+	if( abs( denominator ) > denominator_threshold )
 	{
 		float	hit_distance = dot( local_center, figure_item.normal ) / denominator;
 		vec3	hit_local = hit_distance * direction - local_center;
