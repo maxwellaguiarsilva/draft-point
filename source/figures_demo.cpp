@@ -437,9 +437,7 @@ namespace demo {
 	) -> shader::table
 	{
 		const text_file template_file( shader_directory + "/figures.glsl" );
-
 		const text_file dispatch_file( shader_directory + "/dispatch-case.glsl" );
-
 		const string fragment_name( "fragment" );
 		auto sections = shader::split_sections( template_file.content( ) );
 		sections.at( fragment_name ) = assemble_fragment( sections.at( fragment_name ), loader, storage_bindings, dispatch_file.content( ) );
