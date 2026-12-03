@@ -64,10 +64,8 @@ namespace demo {
 		auto pixel_resize( const geometry::size& new_size ) -> void override
 		{
 			m_buffer[ 0 ].m_half_screen_size = planar_point{ new_size } / 2.0f;
-			flush( );
+			m_buffer.flush( );
 		}
-
-		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
 
 		auto storage( ) noexcept -> bindable& { return m_buffer; }
 
@@ -114,7 +112,7 @@ namespace demo {
 		{
 			m_pixel_scale = 2.0f / ( min( planar_point{ new_size } ) * m_focal );
 			update_pixel_vectors( );
-			flush( );
+			m_buffer.flush( );
 		}
 
 		//	local movement expressed in the camera frame: right, up and forward
@@ -134,8 +132,6 @@ namespace demo {
 				|	to;
 			update_pixel_vectors( );
 		}
-
-		auto flush( ) const noexcept -> void { m_buffer.flush( ); }
 
 		auto storage( ) noexcept -> bindable& { return m_buffer; }
 
@@ -510,8 +506,8 @@ namespace demo {
 				,blue_triangle.parameters( )
 			);
 
-			m_environment->flush( );
-			m_camera->flush( );
+			m_environment->storage( ).flush( );
+			m_camera->storage( ).flush( );
 			m_figures.flush( );
 			assign_slots( );
 
@@ -676,7 +672,7 @@ namespace demo {
 				m_camera->move( m_velocity, delta_seconds );
 			if( m_rotation not_eq zero )
 				m_camera->turn( m_rotation, delta_seconds );
-			m_camera->flush( );
+			m_camera->storage( ).flush( );
 		}
 	};
 
