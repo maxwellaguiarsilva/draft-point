@@ -1,0 +1,9 @@
+unable-open-glsl-directory	unable to open glsl directory: {}
+unable-read-glsl-file	unable to read glsl file: {}
+no-glsl-file-found	no glsl file found in: {}
+duplicate-figure-region	duplicate figure region '{}' in: {}
+missing-declarations-region	missing declarations region in figure file: {}
+missing-evaluator-region	missing evaluator region in figure file: {}
+missing-glsl-placeholder	missing glsl placeholder: {}
+unable-read-shader-file	unable to read shader file: {}
+unexpected-storage-binding	unexpected storage binding for: {}

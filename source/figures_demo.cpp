@@ -34,6 +34,7 @@ namespace demo {
 		,tuple_size_v
 	)
 	__using( ::std::regex_constants::, ECMAScript, multiline )
+	__using( ::sak::, format )
 	__using( ::sak::fso::, text_file )
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
 	__using( ::sak::ranges::, contains, fold_left_first, index_of, lazy_transform, to )
@@ -160,7 +161,32 @@ namespace demo {
 	};
 
 
+	using	table	=	map< string, string >;
+
 	inline constexpr string shader_directory{ "data/shader" };
+
+
+	//	load every glsl document of one directory into a name-to-source table
+	//	the file stem is the key and a directory cannot hold two files with the same stem and extension
+	auto load_glsl_table( const string& base_path ) -> table
+	{
+		__using( ::std::filesystem::, directory_iterator, is_directory )
+		ensure( is_directory( base_path ), "unable to open glsl directory: " + base_path );
+
+		table documents = directory_iterator( base_path )
+			|	filter( [ ]( const auto& entry ) { return entry.is_regular_file( ) and entry.path( ).extension( ) == ".glsl"; } )
+			|	transform( [ ]( const auto& file_entry ) -> pair< string, string >
+				{
+					const text_file file( file_entry.path( ) );
+					ensure( file.exists( ), "unable to read glsl file: " + file_entry.path( ).string( ) );
+					return	pair{ file.name( ), file.content( ) };
+				} )
+			|	to;
+
+		ensure( not documents.empty( ), "no glsl file found in: " + base_path );
+
+		return	documents;
+	}
 
 
 	//	compile-time constraint requiring a figure trait to declare its parameter count
@@ -192,64 +218,39 @@ namespace demo {
 			struct entry { GLuint m_type_id; string m_declarations; string m_evaluator; };
 			using	table	=	map< string, entry >;
 
-			explicit loader( const string& base_path = shader_directory + "/figures" )
-				:m_figures( load( base_path ) )
+			explicit loader( const ::demo::table& documents )
+				:m_figures( load( documents ) )
 			{ }
 
 			auto figures( ) const noexcept -> const table& { return m_figures; }
 
 		private:
-			static auto extract_regions( const string& name, const string& source ) -> map< string, string >
+			static auto extract_regions( const string& source ) -> map< string, string >
 			{
 				map< string, string > regions;
 				for( const auto& [ region_name, region_body ] : source
-					|	regex_matches( regex( "^//\\t(\\w+)[\\r\\n]([\\s\\S]*?)^//\\t\\1", ECMAScript | multiline ) )
+					|	regex_matches( regex( "^//\\t(\\w+)[\\r\\n]((?:[\\s\\S]*?[^\\r\\n])?)[\\r\\n]*^//\\t\\1", ECMAScript | multiline ) )
 					|	match_pair )
-				{
-					ensure( not contains( regions, region_name ), "duplicate figure region '" + region_name + "' in: " + name );
-					string trimmed = region_body;
-					while( not trimmed.empty( ) and ( trimmed.back( ) == '\n' or trimmed.back( ) == '\r' ) )
-						trimmed.pop_back( );
-					regions.emplace( region_name, ::std::move( trimmed ) );
-				}
-				ensure( contains( regions, "declarations" ), "missing declarations region in figure file: " + name );
-				ensure( contains( regions, "evaluator" ), "missing evaluator region in figure file: " + name );
+					regions.emplace( region_name, region_body );
 				return	regions;
 			}
 
-			static auto build_entry( const GLuint type_id, const string& name, const string& source ) -> entry
+			static auto build_entry( const GLuint type_id, const string& source ) -> entry
 			{
-				auto regions = extract_regions( name, source );
+				auto regions = extract_regions( source );
 				return	entry{ type_id, ::std::move( regions.at( "declarations" ) ), ::std::move( regions.at( "evaluator" ) ) };
 			}
 
-			//	load every glsl evaluator from one directory, keyed by file stem
-			//	a directory cannot hold two files with the same stem and the same extension
-			static auto load( const string& base_path ) -> table
+			//	build every glsl evaluator from one name-to-source table, keyed by file stem
+			static auto load( const ::demo::table& documents ) -> table
 			{
-				__using( ::std::filesystem::, directory_iterator, is_directory )
-				ensure( is_directory( base_path ), "unable to open figure directory: " + base_path );
-
-				//	file predicate selecting the glsl evaluator files of a figure directory
-				map< string, string > text_by_name = directory_iterator( base_path )
-					|	filter( [ ]( const auto& entry ) { return entry.is_regular_file( ) and entry.path( ).extension( ) == ".glsl"; } )
-					|	transform( [ ]( const auto& file_entry ) -> pair< string, string >
-						{
-							const text_file file( file_entry.path( ) );
-							ensure( file.exists( ), "unable to read figure file: " + file_entry.path( ).string( ) );
-							return	pair{ file.name( ), file.content( ) };
-						} )
-					|	to;
-
-				ensure( not text_by_name.empty( ), "no figure file found in: " + base_path );
-
-				return	text_by_name | enumerate
+				return	documents | enumerate
 					|	transform( [ ]( auto&& indexed_text )
 						{
 							auto&& [ index, text_entry ] = indexed_text;
 							return	pair{
 								 text_entry.first
-								,build_entry( index, text_entry.first, text_entry.second )
+								,build_entry( index, text_entry.second )
 							};
 						} )
 					|	to;
@@ -297,7 +298,7 @@ namespace demo {
 			shader::storage_buffer< payload::data >		m_data;
 		};
 
-		//	join one rendered section of figure blocks and map it back onto the template line
+		//	join one rendered section of blocks and map it back onto the template line
 		template< typename t_view >
 		static auto restored_section(
 			 const t_view& blocks
@@ -313,16 +314,16 @@ namespace demo {
 				+ "\n#line " + to_string( marker_line + 1uz );
 		}
 
-		//	one dispatch case constructing figure_item and inlining its evaluator block
-		static auto dispatch_case( const loader::table::value_type& source_entry ) -> string
+		//	one dispatch case constructing figure_item and inlining its evaluator block from the template
+		static auto dispatch_case( const loader::table::value_type& source_entry, const string& dispatch_template ) -> string
 		{
 			const auto& [ name, item ] = source_entry;
-			return	"\t\t\tcase " + to_string( item.m_type_id ) + "u:\n"
-				+	"\t\t\t{\n"
-				+	"\t\t\t\t" + name + " figure_item = ssbo_" + name + "( entry.offset );\n"
-				+	item.m_evaluator
-				+	"\n\t\t\t}\n"
-				+	"\t\t\tbreak;";
+			const map< string, string > values{
+				 { "type-id", to_string( item.m_type_id ) }
+				,{ "name", name }
+				,{ "evaluator", item.m_evaluator }
+			};
+			return	placeholder( dispatch_template ).apply( values );
 		}
 	};
 
@@ -396,13 +397,23 @@ namespace demo {
 	auto assemble_fragment(
 		 const string& fragment_template
 		,const figure::loader& loader
-		,const map< string, string >& binding_values
+		,const string& storage_bindings
+		,const string& dispatch_template
 	) -> string
 	{
+		const string storage_name{ "storage-bindings" };
 		const string declarations_name{ "figure-declarations" };
 		const string dispatch_name{ "figure-dispatch" };
 		const placeholder fragment( fragment_template );
-		map< string, string > generated = binding_values;
+		map< string, string > generated;
+		generated.emplace(
+			 storage_name
+			,figure::restored_section(
+				 single( storage_bindings )
+				,line_number_at( fragment_template, fragment.marker( storage_name ) )
+				,"\n"
+			)
+		);
 		generated.emplace(
 			 declarations_name
 			,figure::restored_section(
@@ -414,7 +425,7 @@ namespace demo {
 		generated.emplace(
 			 dispatch_name
 			,figure::restored_section(
-				 loader.figures( ) | transform( figure::dispatch_case )
+				 loader.figures( ) | transform( bind_back( figure::dispatch_case, dispatch_template ) )
 				,line_number_at( fragment_template, fragment.marker( dispatch_name ) )
 				,"\n"
 				,"\t\tswitch( entry.type_id )\n\t\t{\n"
@@ -428,15 +439,18 @@ namespace demo {
 	//	every glsl section compiled in memory with figure evaluators from the figure loader
 	auto compile_shaders(
 		 const figure::loader& loader
-		,const map< string, string >& binding_values
+		,const string& storage_bindings
 	) -> shader::table
 	{
 		const text_file template_file( shader_directory + "/figures.glsl" );
 		ensure( template_file.exists( ), "unable to read shader file: " + template_file.path( ).string( ) );
 
+		const text_file dispatch_file( shader_directory + "/dispatch-case.glsl" );
+		ensure( dispatch_file.exists( ), "unable to read shader file: " + dispatch_file.path( ).string( ) );
+
 		const string fragment_name( "fragment" );
 		auto sections = shader::split_sections( template_file.content( ) );
-		sections.at( fragment_name ) = assemble_fragment( sections.at( fragment_name ), loader, binding_values );
+		sections.at( fragment_name ) = assemble_fragment( sections.at( fragment_name ), loader, storage_bindings, dispatch_file.content( ) );
 		return	shader::compile( sections );
 	}
 
@@ -476,8 +490,8 @@ namespace demo {
 			,m_camera( make_shared< camera >( 2.0f, 1.5f, 1.5f ) )
 			,m_figures( )
 			,m_vertex_array( )
-			,m_loader( )
-			,m_shaders( compile_shaders( m_loader, binding_placeholders( ) ) )
+			,m_loader( load_glsl_table( shader_directory + "/figures" ) )
+			,m_shaders( compile_shaders( m_loader, binding_lines( ) ) )
 			,m_shader_program( m_shaders | values )
 			,m_window_handler( make_shared< window_handler >( *this ) )
 		{
@@ -562,8 +576,9 @@ namespace demo {
 
 		struct storage_slot
 		{
-			string	m_placeholder;
 			string	m_block_name;
+			string	m_ssbo_name;
+			string	m_element_type;
 			bindable*	m_binding;
 		};
 
@@ -599,11 +614,11 @@ namespace demo {
 		figure::storage	m_figures;
 
 		array< storage_slot, 5 > m_storage_slots{ {
-			 { "binding-environment"	,"environment_buffer"	,&m_environment->storage( ) }
-			,{ "binding-camera"			,"camera_buffer"		,&m_camera->storage( ) }
-			,{ "binding-figure-entry"	,"figure_entry_buffer"	,&m_figures.entries( ) }
-			,{ "binding-figure-base"	,"figure_base_buffer"	,&m_figures.base( ) }
-			,{ "binding-figure-data"	,"figure_data_buffer"	,&m_figures.data( ) }
+			 { "environment_buffer"		,"environment_ssbo"		,"float"	,&m_environment->storage( ) }
+			,{ "camera_buffer"			,"camera_ssbo"			,"float"	,&m_camera->storage( ) }
+			,{ "figure_entry_buffer"	,"figure_entry_ssbo"	,"uint"		,&m_figures.entries( ) }
+			,{ "figure_base_buffer"		,"figure_base_ssbo"		,"float"	,&m_figures.base( ) }
+			,{ "figure_data_buffer"		,"figure_data_ssbo"		,"float"	,&m_figures.data( ) }
 		} };
 		static_assert( tuple_size_v< decltype( m_storage_slots ) > <= 8uz, "storage buffer slots exceed minimum opengl binding capacity" );
 
@@ -619,12 +634,23 @@ namespace demo {
 
 		auto indexed_slots( ) const noexcept { return m_storage_slots | enumerate; }
 
-		auto binding_placeholders( ) const -> map< string, string >
+		//	render every storage binding line from its position and slot description
+		auto binding_lines( ) const -> string
 		{
-			map< string, string > values;
-			for( const auto& [ index, slot ] : indexed_slots( ) )
-				values.emplace( slot.m_placeholder, to_string( index ) );
-			return	values;
+			return	indexed_slots( )
+				|	transform( [ ]( const auto& indexed_slot )
+					{
+						const auto& [ index, slot ] = indexed_slot;
+						return	format(
+							 "layout( std430, binding = {} ) readonly buffer {} {{ uint count; uint stride; {} data[]; }} {};"
+							,index
+							,slot.m_block_name
+							,slot.m_element_type
+							,slot.m_ssbo_name
+						);
+					} )
+				|	join_with( string( "\n" ) )
+				|	to;
 		}
 
 		auto verify_bindings( ) const -> void

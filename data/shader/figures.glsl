@@ -14,11 +14,7 @@ void main( ) { gl_Position = vec4( vertices[ gl_VertexID ], 0.0, 1.0 ); }
 //	fragment-shader
 #version 460 core
 
-layout( std430, binding = {{binding-environment}} ) readonly buffer environment_buffer { uint count; uint stride; float data[]; } environment_ssbo;
-layout( std430, binding = {{binding-camera}} ) readonly buffer camera_buffer { uint count; uint stride; float data[]; } camera_ssbo;
-layout( std430, binding = {{binding-figure-entry}} ) readonly buffer figure_entry_buffer { uint count; uint stride; uint data[]; } figure_entry_ssbo;
-layout( std430, binding = {{binding-figure-base}} ) readonly buffer figure_base_buffer { uint count; uint stride; float data[]; } figure_base_ssbo;
-layout( std430, binding = {{binding-figure-data}} ) readonly buffer figure_data_buffer { uint count; uint stride; float data[]; } figure_data_ssbo;
+{{storage-bindings}}
 
 out vec4 final_color;
 
