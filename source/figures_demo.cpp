@@ -436,30 +436,8 @@ namespace demo {
 	}
 
 
-	class demo_logic;
-
-
-	//	window events forwarded through a full private view of the demo
-	class window_handler final : public window::listener
-	{
-	public:
-		explicit window_handler( demo_logic& owner ) noexcept
-			:m_owner( owner )
-		{ }
-
-		void key_down( const SDL_KeyboardEvent& event ) override;
-		void key_up( const SDL_KeyboardEvent& event ) override;
-		void focus_lost( ) override;
-
-	private:
-		demo_logic&	m_owner;
-	};
-
-
 	class demo_logic final
 	{
-		friend class window_handler;
-
 	public:
 		using	enum	window::flag;
 
@@ -585,6 +563,22 @@ namespace demo {
 			,{ SDLK_D, false, { m_yaw_axis,  1.0f } }
 		} };
 
+		//	window events forwarded to the demo logic that owns the handler
+		class window_handler final : public window::listener
+		{
+		public:
+			explicit window_handler( demo_logic& owner ) noexcept
+				:m_owner( owner )
+			{ }
+
+			void key_down( const SDL_KeyboardEvent& event ) override;
+			void key_up( const SDL_KeyboardEvent& event ) override;
+			void focus_lost( ) override;
+
+		private:
+			demo_logic&	m_owner;
+		};
+
 		application					m_application;
 		window						m_window;
 		context						m_context;
@@ -672,7 +666,7 @@ namespace demo {
 	};
 
 
-	auto window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
+	auto demo_logic::window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
 	{
 		if( event.key == SDLK_ESCAPE or event.key == SDLK_Q )
 			m_owner.m_application.quit( );
@@ -683,9 +677,9 @@ namespace demo {
 	}
 
 	//	releasing a key clears every axis it drives regardless of the shift state
-	auto window_handler::key_up( const SDL_KeyboardEvent& event ) -> void { m_owner.apply( event.key, false, false ); }
+	auto demo_logic::window_handler::key_up( const SDL_KeyboardEvent& event ) -> void { m_owner.apply( event.key, false, false ); }
 
-	auto window_handler::focus_lost( ) -> void
+	auto demo_logic::window_handler::focus_lost( ) -> void
 	{
 		m_owner.m_velocity = { };
 		m_owner.m_rotation = { };
