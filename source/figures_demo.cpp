@@ -363,12 +363,7 @@ namespace demo {
 		}
 
 		auto parameters( ) const noexcept -> array< float, descriptor::m_parameter_count >
-		{
-			return	concat(
-					 m_vertices | lazy_transform( bind_back( minus, position( ) ) )
-					,single( normal( ) )
-				) | join | to;
-		}
+		{ return concat( m_vertices | lazy_transform( bind_back( minus, position( ) ) ), single( normal( ) ) ) | join | to; }
 
 	private:
 		static auto orthogonal_axis( const direction& unit ) noexcept -> direction
@@ -590,12 +585,12 @@ namespace demo {
 			,{ SDLK_D, false, { m_yaw_axis,  1.0f } }
 		} };
 
-		application	m_application;
-		window		m_window;
-		context		m_context;
+		application					m_application;
+		window						m_window;
+		context						m_context;
 		shared_ptr< environment >	m_environment;
 		shared_ptr< camera >		m_camera;
-		figure::storage	m_figures;
+		figure::storage				m_figures;
 
 		array< storage_slot, 5 > m_storage_slots{ {
 			 { "environment_buffer"		,"environment_ssbo"		,"float"	,&m_environment->storage( ) }
