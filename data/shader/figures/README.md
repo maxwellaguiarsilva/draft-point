@@ -6,9 +6,9 @@ The host loader, region extraction, storage layout, and shader assembly live in 
 
 ## File Identity
 
-- The file stem is the figure name and matches the reflected identifier of a registered figure trait (`figure::trait::<name>`).
+- The file stem is the figure name and matches the runtime figure name.
 - The loader assigns each figure its numeric `type_id` in sorted file stem order.
-- The host verifies that every registered trait has a loaded `.glsl` file in this folder before compiling the fragment shader.
+- The host resolves each figure's `type_id` from its runtime name through the loaded `.glsl` table.
 
 ## File Regions
 

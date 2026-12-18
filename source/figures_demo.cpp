@@ -22,7 +22,6 @@ namespace demo {
 	__using( ::std::
 		,array
 		,bind_back
-		,convertible_to
 		,make_shared
 		,map
 		,pair
@@ -31,6 +30,7 @@ namespace demo {
 		,size_t
 		,string_view
 		,to_string
+		,vector
 	)
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::, format )
@@ -180,26 +180,23 @@ namespace demo {
 	}
 
 
-	//	compile-time constraint requiring a figure trait to declare its parameter count
-	template< typename t_type >
-	concept is_figure_trait = requires { { t_type::m_parameter_count } -> convertible_to< size_t >; };
-
-
-	//	the figure concept: split ssbo payloads, compile-time traits, loader of two-region glsl files and host storage
+	//	the figure concept: split ssbo payloads, the runtime figure interface, loader of two-region glsl files and host storage
 	struct figure
 	{
+		//	runtime figure interface: the name resolves the loaded type id and the parameters are the per-type tail
+		class shape
+		{
+		public:
+			virtual ~shape( ) = default;
+			virtual auto name( ) const noexcept -> string_view = 0;
+			virtual auto parameters( ) const -> vector< float > = 0;
+		};
+
 		struct payload
 		{
 			struct entry { GLuint m_type_id; GLuint m_offset; };
 			struct base { position m_position; color  m_color; };	//	total 7 floats
 			struct data { float m_value; };
-		};
-
-		//	compile-time descriptor carrying only the parameter count, its name is its identifier
-		struct trait
-		{
-			struct sphere { static constexpr size_t m_parameter_count = 1uz; };
-			struct triangle { static constexpr size_t m_parameter_count = 12uz; };
 		};
 
 		//	glsl evaluators loaded from individual files, keyed by file stem with deterministic type ids
@@ -214,6 +211,7 @@ namespace demo {
 			{ }
 
 			auto figures( ) const noexcept -> const table& { return m_figures; }
+			auto type_id( const string_view name ) const -> GLuint { return m_figures.at( string( name ) ).m_type_id; }
 
 		private:
 			static auto extract_regions( const string& source ) -> map< string, string >
@@ -254,19 +252,18 @@ namespace demo {
 		class storage
 		{
 		public:
-			template< is_figure_trait t_trait >
-			auto write(
-				 const GLuint type_id
-				,const position& world_position
-				,const color& tint
-				,const array< float, t_trait::m_parameter_count >& parameters
-			) -> void
+			explicit storage( const loader& figures_loader ) noexcept
+				:m_loader( figures_loader )
+			{ }
+
+			auto write( const shape& item, const position& world_position, const color& tint ) -> void
 			{
+				const vector< float > parameters = item.parameters( );
 				m_entries.reserve( m_entries.count( ) + 1uz );
 				m_base.reserve( m_base.count( ) + 1uz );
-				m_data.reserve( m_data.count( ) + t_trait::m_parameter_count );
+				m_data.reserve( m_data.count( ) + parameters.size( ) );
 
-				m_entries.push_back( { type_id, static_cast< GLuint >( m_data.count( ) ) } );
+				m_entries.push_back( { m_loader.type_id( item.name( ) ), static_cast< GLuint >( m_data.count( ) ) } );
 				m_base.push_back( { world_position, tint } );
 				for( const float value : parameters )
 					m_data.push_back( { value } );
@@ -284,6 +281,7 @@ namespace demo {
 			auto data( ) noexcept -> bindable& { return m_data; }
 
 		private:
+			const loader&	m_loader;
 			shader::storage_buffer< payload::entry >	m_entries;
 			shader::storage_buffer< payload::base >		m_base;
 			shader::storage_buffer< payload::data >		m_data;
@@ -327,16 +325,33 @@ namespace demo {
 	}
 
 
-	//	cpu triangle defined by three world vertices, deriving centroid, normal and gpu parameters
-	class triangle
+	//	cpu sphere defined by its radius
+	class sphere final : public figure::shape
 	{
 	public:
-		using	descriptor	=	figure::trait::triangle;
+		explicit sphere( const float radius ) noexcept
+			:m_radius( radius )
+		{ }
+
+		auto name( ) const noexcept -> string_view override { return "sphere"; }
+		auto parameters( ) const -> vector< float > override { return { m_radius }; }
+
+	private:
+		float	m_radius;
+	};
+
+
+	//	cpu triangle defined by three world vertices, deriving centroid, normal and gpu parameters
+	class triangle final : public figure::shape
+	{
+	public:
 		using	data	=	array< ::demo::position, 3 >;
 
 		explicit triangle( const data& vertices ) noexcept
 			:m_vertices( vertices )
 		{ }
+
+		auto name( ) const noexcept -> string_view override { return "triangle"; }
 
 		auto position( ) const noexcept -> ::demo::position { return *fold_left_first( m_vertices, plus ) / 3; }
 		auto position( const ::demo::position& value ) noexcept -> void
@@ -362,7 +377,7 @@ namespace demo {
 			for_each( m_vertices, [ & ]( ::demo::position& item ) { item = ( center + rotate( item - center, axis, angle ) ) | to; } );
 		}
 
-		auto parameters( ) const noexcept -> array< float, descriptor::m_parameter_count >
+		auto parameters( ) const -> vector< float > override
 		{ return concat( m_vertices | lazy_transform( bind_back( minus, position( ) ) ), single( normal( ) ) ) | join | to; }
 
 	private:
@@ -447,9 +462,9 @@ namespace demo {
 			,m_context( m_window )
 			,m_environment( make_shared< environment >( color{ 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f ) )
 			,m_camera( make_shared< camera >( 2.0f, 1.5f, 1.5f ) )
-			,m_figures( )
-			,m_vertex_array( )
 			,m_loader( load_glsl_table( shader_directory + "/figures" ) )
+			,m_figures( m_loader )
+			,m_vertex_array( )
 			,m_shaders( compile_shaders( m_loader, binding_lines( ) ) )
 			,m_shader_program( m_shaders | values )
 			,m_window_handler( make_shared< window_handler >( *this ) )
@@ -459,11 +474,10 @@ namespace demo {
 
 			m_camera->view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
 
-			m_figures.write< figure::trait::sphere >(
-				 m_loader.figures( ).at( "sphere" ).m_type_id
+			m_figures.write(
+				 sphere{ 0.40f }
 				,{ -1.00f, 0.0f, 1.0f }
 				,{ 1.0f, 0.0f, 0.0f, 1.0f }
-				,{ 0.40f }
 			);
 			triangle blue_triangle{ triangle::data{
 				 position{ -0.45f, -0.40f, 0.0f }
@@ -472,11 +486,10 @@ namespace demo {
 			} };
 			blue_triangle.position( { 0.00f, 0.0f, 1.0f } );
 			blue_triangle.normal( { 0.35f, 0.25f, -1.0f } );
-			m_figures.write< figure::trait::triangle >(
-				 m_loader.figures( ).at( "triangle" ).m_type_id
+			m_figures.write(
+				 blue_triangle
 				,blue_triangle.position( )
 				,{ 0.0f, 0.0f, 1.0f, 1.0f }
-				,blue_triangle.parameters( )
 			);
 
 			m_environment->storage( ).flush( );
@@ -584,6 +597,7 @@ namespace demo {
 		context						m_context;
 		shared_ptr< environment >	m_environment;
 		shared_ptr< camera >		m_camera;
+		figure::loader				m_loader;
 		figure::storage				m_figures;
 
 		array< storage_slot, 5 > m_storage_slots{ {
@@ -595,7 +609,6 @@ namespace demo {
 		} };
 
 		vertex_array	m_vertex_array;
-		figure::loader	m_loader;
 		shader::table	m_shaders;
 		program	m_shader_program;
 		fps		m_frame_limiter{ 60 };

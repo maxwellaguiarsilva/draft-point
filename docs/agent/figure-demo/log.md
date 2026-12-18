@@ -31,3 +31,6 @@
 - Name the interface `bindable` — done
 - Rename the slot method to `bind` — done
 - Update the binding plumbing documentation for the interface — done
+- Make the figure polymorphism runtime instead of compile-time — done
+- Carry the figure parameters in runtime vectors instead of fixed arrays — done
+- Expose the figure name and parameter count through a common base — done
