@@ -10,5 +10,9 @@
         "--target-project", "../draft-point"
       ]
     }
-  }
+  },
+  "permissions": [
+    { "action": "external_directory", "resource": "~/code", "effect": "allow" },
+    { "action": "external_directory", "resource": "~/code/*", "effect": "allow" }
+  ]
 }

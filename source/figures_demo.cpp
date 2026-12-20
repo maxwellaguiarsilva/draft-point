@@ -259,11 +259,11 @@ namespace demo {
 			auto write( const shape& item, const position& world_position, const color& tint ) -> void
 			{
 				const vector< float > parameters = item.parameters( );
-				m_entries.reserve( m_entries.count( ) + 1uz );
-				m_base.reserve( m_base.count( ) + 1uz );
-				m_data.reserve( m_data.count( ) + parameters.size( ) );
+				m_entries.reserve( m_entries.data( ).size( ) + 1uz );
+				m_base.reserve( m_base.data( ).size( ) + 1uz );
+				m_data.reserve( m_data.data( ).size( ) + parameters.size( ) );
 
-				m_entries.push_back( { m_loader.type_id( item.name( ) ), static_cast< GLuint >( m_data.count( ) ) } );
+				m_entries.push_back( { m_loader.type_id( item.name( ) ), static_cast< GLuint >( m_data.data( ).size( ) ) } );
 				m_base.push_back( { world_position, tint } );
 				for( const float value : parameters )
 					m_data.push_back( { value } );
