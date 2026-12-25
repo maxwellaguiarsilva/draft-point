@@ -15,8 +15,7 @@
 #include <sak/opengl/opengl.hpp>
 #include <sak/sdl3/sdl3.hpp>
 
-
-//	in this file, error validations are not a priority; the higher priority is that the code be abstract/generic
+//	do not include error validations or comments without explicit user request
 
 namespace demo {
 
@@ -729,10 +728,7 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 
 		println( "agnostic pipeline finished successfully" );
 	}
-	catch( const application::help_requested& )
-	{
-		return	exit_success;
-	}
+	catch( const application::help_requested& ) { return exit_success; }
 	catch( const runtime_error& error )
 	{
 		println( "test failed: {}", error.what( ) );
