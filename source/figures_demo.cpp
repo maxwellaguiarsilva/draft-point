@@ -15,6 +15,7 @@
 #include <sak/opengl/opengl.hpp>
 #include <sak/sdl3/sdl3.hpp>
 
+
 //	do not include error validations or comments without explicit user request
 
 namespace demo {
@@ -48,6 +49,8 @@ namespace demo {
 	using	geometry		=	::sak::g2i;
 	using	planar_point	=	::sak::g2f::point;
 	using	namespace	::sak::math;
+	template< typename t_payload >
+	using	ssbo	=	shader::storage_buffer< t_payload >;
 
 
 	class environment final : public window::listener
@@ -79,8 +82,7 @@ namespace demo {
 			planar_point	m_half_screen_size;
 		};	//	total 8 floats
 
-		using	ssbo	=	shader::storage_buffer< payload >;
-		ssbo	m_buffer;
+		ssbo< payload >	m_buffer;
 	};
 
 
@@ -147,8 +149,7 @@ namespace demo {
 			array< direction, 3 >	m_pixel_axes;
 		};	//	total 21 floats
 
-		using	ssbo	=	shader::storage_buffer< payload >;
-		ssbo	m_buffer;
+		ssbo< payload >	m_buffer;
 		const float	m_focal;
 		const float	m_speed;
 		const float	m_rotation_rate;
@@ -282,9 +283,9 @@ namespace demo {
 
 		private:
 			const loader&	m_loader;
-			shader::storage_buffer< payload::entry >	m_entries;
-			shader::storage_buffer< payload::base >		m_base;
-			shader::storage_buffer< payload::data >		m_data;
+			ssbo< payload::entry >	m_entries;
+			ssbo< payload::base >	m_base;
+			ssbo< payload::data >	m_data;
 		};
 
 		//	join one rendered section of blocks and map it back onto the template line
@@ -456,13 +457,8 @@ namespace demo {
 	public:
 		using	enum	window::flag;
 
-		demo(
-			 const int argument_count = 0
-			,const char* argument_values[ ] = nullptr
-		)
-			: application(
-				 argument_count
-				,argument_values
+		demo( const int argument_count, const char* argument_values[ ] )
+			: application( argument_count, argument_values
 				,"this executable renders figures through the agnostic pipeline;\n"
 				 "w and s move forward and back, a and d turn left and right\n"
 				 "shift with a or d strafes, shift with w or s moves up or down\n"
