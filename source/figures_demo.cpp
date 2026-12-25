@@ -11,6 +11,7 @@
 
 
 #include <game/fps.hpp>
+#include <sak/application.hpp>
 #include <sak/opengl/opengl.hpp>
 #include <sak/sdl3/sdl3.hpp>
 
@@ -451,13 +452,24 @@ namespace demo {
 	}
 
 
-	class demo_logic final
+	class demo final : public ::sak::application
 	{
 	public:
 		using	enum	window::flag;
 
-		demo_logic( )
-			:m_application( )
+		demo(
+			 const int argument_count = 0
+			,const char* argument_values[ ] = nullptr
+		)
+			: ::sak::application(
+				 argument_count
+				,argument_values
+				,"this executable renders figures through the agnostic pipeline;\n"
+				 "w and s move forward and back, a and d turn left and right\n"
+				 "shift with a or d strafes, shift with w or s moves up or down\n"
+				 "f11 toggles fullscreen and q or escape quits"
+			)
+			,m_application( )
 			,m_window( "glsl figures", { opengl, resizable } )
 			,m_context( m_window )
 			,m_environment( make_shared< environment >( color{ 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f ) )
@@ -502,7 +514,7 @@ namespace demo {
 			m_camera->pixel_resize( screen_size );
 		}
 
-		auto run( ) -> void
+		auto run( ) -> void override
 		{
 			__using( ::std::chrono::, duration, high_resolution_clock )
 			m_window.listeners( ) += m_window_handler;
@@ -576,11 +588,11 @@ namespace demo {
 			,{ SDLK_D, false, { m_yaw_axis,  1.0f } }
 		} };
 
-		//	window events forwarded to the demo logic that owns the handler
+		//	window events forwarded to the demo that owns the handler
 		class window_handler final : public window::listener
 		{
 		public:
-			explicit window_handler( demo_logic& owner ) noexcept
+			explicit window_handler( demo& owner ) noexcept
 				:m_owner( owner )
 			{ }
 
@@ -589,10 +601,10 @@ namespace demo {
 			void focus_lost( ) override;
 
 		private:
-			demo_logic&	m_owner;
+			demo&	m_owner;
 		};
 
-		application					m_application;
+		::sak::sdl3::application	m_application;
 		window						m_window;
 		context						m_context;
 		shared_ptr< environment >	m_environment;
@@ -679,7 +691,7 @@ namespace demo {
 	};
 
 
-	auto demo_logic::window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
+	auto demo::window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
 	{
 		if( event.key == SDLK_ESCAPE or event.key == SDLK_Q )
 			m_owner.m_application.quit( );
@@ -690,9 +702,9 @@ namespace demo {
 	}
 
 	//	releasing a key clears every axis it drives regardless of the shift state
-	auto demo_logic::window_handler::key_up( const SDL_KeyboardEvent& event ) -> void { m_owner.apply( event.key, false, false ); }
+	auto demo::window_handler::key_up( const SDL_KeyboardEvent& event ) -> void { m_owner.apply( event.key, false, false ); }
 
-	auto demo_logic::window_handler::focus_lost( ) -> void
+	auto demo::window_handler::focus_lost( ) -> void
 	{
 		m_owner.m_velocity = { };
 		m_owner.m_rotation = { };
@@ -704,27 +716,22 @@ namespace demo {
 
 auto main( const int argument_count, const char* argument_values[ ] ) -> int
 {
-	__using( ::std::, println, vector )
-	__using( ::sak::ranges::, contains )
+	__using( ::std::, println )
+	__using( ::sak::, application )
+	__using( ::demo::, demo )
 
-	const vector< string > arguments( argument_values, argument_values + argument_count );
-	if( contains( arguments, { "-h", "--help" } ) )
-		return	println(
-			"this executable renders figures through the agnostic pipeline;\n"
-			"w and s move forward and back, a and d turn left and right\n"
-			"shift with a or d strafes, shift with w or s moves up or down\n"
-			"f11 toggles fullscreen and q or escape quits"
-		), exit_success;
-
-	__using( ::demo::, demo_logic )
 	try
 	{
 		println( "starting agnostic pipeline example" );
 
-		demo_logic demo;
-		demo.run( );
+		demo app( argument_count, argument_values );
+		app.run( );
 
 		println( "agnostic pipeline finished successfully" );
+	}
+	catch( const application::help_requested& )
+	{
+		return	exit_success;
 	}
 	catch( const runtime_error& error )
 	{
