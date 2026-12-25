@@ -23,7 +23,7 @@ Rules for documenting an SDL3 API in its subject markdown:
 
 ## Nodes
 
-- [Application](application.md) [#current] — RAII wrapper for the SDL3 application lifecycle.
+- [Core](core.md) [#current] — RAII wrapper for the SDL3 core lifecycle.
 - [Display](display.md) — RAII wrapper for an SDL3 display.
 - [Window](window.md) — RAII wrapper for an SDL3 window.
 - [OpenGL Context](opengl-context.md) — RAII wrapper for an SDL3 OpenGL context.

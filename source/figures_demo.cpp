@@ -34,12 +34,12 @@ namespace demo {
 		,vector
 	)
 	__using( ::std::regex_constants::, ECMAScript, multiline )
-	__using( ::sak::, format )
+	__using( ::sak::, application, format )
 	__using( ::sak::fso::, text_file )
 	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
 	__using( ::sak::ranges::, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
-	__using( ::sak::sdl3::, application, window )
+	__using( ::sak::sdl3::, core, window )
 	__using( ::sak::string_tools::, placeholder )
 	__using( ::std::ranges::, count, for_each )
 	__using( ::std::views::, concat, filter, join, join_with, single, transform, values, zip_transform )
@@ -452,7 +452,7 @@ namespace demo {
 	}
 
 
-	class demo final : public ::sak::application
+	class demo final : public application
 	{
 	public:
 		using	enum	window::flag;
@@ -461,7 +461,7 @@ namespace demo {
 			 const int argument_count = 0
 			,const char* argument_values[ ] = nullptr
 		)
-			: ::sak::application(
+			: application(
 				 argument_count
 				,argument_values
 				,"this executable renders figures through the agnostic pipeline;\n"
@@ -469,7 +469,7 @@ namespace demo {
 				 "shift with a or d strafes, shift with w or s moves up or down\n"
 				 "f11 toggles fullscreen and q or escape quits"
 			)
-			,m_application( )
+			,m_core( )
 			,m_window( "glsl figures", { opengl, resizable } )
 			,m_context( m_window )
 			,m_environment( make_shared< environment >( color{ 0.0f, 0.0f, 0.0f, 1.0f }, 0.3f, 0.7f ) )
@@ -524,7 +524,7 @@ namespace demo {
 			m_frame_limiter.compute( );
 			auto last_time = high_resolution_clock::now( );
 
-			m_application.run( [ & ]( )
+			m_core.run( [ & ]( )
 			{
 				const auto current_time = high_resolution_clock::now( );
 				update( duration< float >( current_time - last_time ).count( ) );
@@ -604,7 +604,7 @@ namespace demo {
 			demo&	m_owner;
 		};
 
-		::sak::sdl3::application	m_application;
+		core						m_core;
 		window						m_window;
 		context						m_context;
 		shared_ptr< environment >	m_environment;
@@ -694,7 +694,7 @@ namespace demo {
 	auto demo::window_handler::key_down( const SDL_KeyboardEvent& event ) -> void
 	{
 		if( event.key == SDLK_ESCAPE or event.key == SDLK_Q )
-			m_owner.m_application.quit( );
+			m_owner.m_core.quit( );
 		else if( event.key == SDLK_F11 and not event.repeat )
 			m_owner.m_window.toggle_fullscreen( );
 		else

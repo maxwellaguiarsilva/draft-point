@@ -3,7 +3,7 @@
 Subject markdown for the SDL3 event dispatching and loop architecture.
 
 - Target hierarchy: `include/sak/sdl3/`
-- Key dependencies: `sak::pattern::dispatcher`, `sak::pattern::listener_registry`, `sak::geometry` (`g2i`, `g2f`), `sak::sdl3::window`, `sak::sdl3::application`
+- Key dependencies: `sak::pattern::dispatcher`, `sak::pattern::listener_registry`, `sak::geometry` (`g2i`, `g2f`), `sak::sdl3::window`, `sak::sdl3::core`
 - Scope: core architectural pattern for event consumption via OOP, RAII, and weak-reference dispatching.
 
 ## Overview & Architectural Principles
@@ -19,7 +19,7 @@ The `sak::sdl3` event architecture encapsulates the event loop and dispatching t
 3. **Registrar split:** The host exposes `listeners( )` returning a `sak::pattern::listener_registry< t_listener >&`, which only permits registration. The derived `dispatcher` adds the typed `dispatch` used privately by the host.
 4. **Reflected dispatch:** `dispatch< ^^listener::method >( arguments... )` resolves the listener slot by reflection and returns `void`. Listener failures are isolated per subscription and can be delivered to an optional error callback registered on the dispatcher at construction.
 5. **Strict naming conventions:** No `on_`, `get_`, or `set_` prefixes. Listener methods reflect the action or state directly (`resize`, `move`, `close_requested`, `quit`, `key_down`).
-6. **Nested listener interfaces:** Observers are declared as nested classes (e.g. `window::listener`, `application::listener`), mirroring the pattern established by `tui::renderer::listener`.
+6. **Nested listener interfaces:** Observers are declared as nested classes (e.g. `window::listener`, `core::listener`), mirroring the pattern established by `tui::renderer::listener`.
 
 ---
 
@@ -137,18 +137,18 @@ private:
 
 ---
 
-## Application Events
+## Core Events
 
-### Nested Interface: `application::listener`
+### Nested Interface: `core::listener`
 
-Events belonging to the overall application lifecycle (such as quit signals) belong to `application::listener`:
+Events belonging to the overall core lifecycle (such as quit signals) belong to `core::listener`:
 
 ```cpp
 namespace sak::sdl3 {
 
 __using( ::sak::math::, between )
 
-class application
+class core
 {
 public:
 	enum class flag : SDL_InitFlags
@@ -165,7 +165,7 @@ public:
 
 	using	init_flags	=	bitmask< flag >;
 
-	explicit application( const init_flags flags = init_flags{ flag::video } )
+	explicit core( const init_flags flags = init_flags{ flag::video } )
 		: m_flags( flags )
 	{ ensure( SDL_Init( m_flags ), SDL_GetError( ) ); }
 
@@ -240,13 +240,13 @@ __using_inline( window::geometry::, width, height )
 
 class scene_controller final
 	: public window::listener
-	, public application::listener
+	, public core::listener
 {
 public:
 	using	geometry	=	window::geometry;
 
-	explicit scene_controller( application& target_application )
-		: m_application( target_application )
+	explicit scene_controller( core& target_core )
+		: m_core( target_core )
 	{ }
 
 	void resize( const geometry::size& size ) override
@@ -257,12 +257,12 @@ public:
 	void key_down( const SDL_KeyboardEvent& event ) override
 	{
 		if( event.key == SDLK_ESCAPE )
-			m_application.quit( );
+			m_core.quit( );
 	}
 
 	void close_requested( ) override
 	{
-		m_application.quit( );
+		m_core.quit( );
 	}
 
 	void quit( ) override
@@ -271,7 +271,7 @@ public:
 	}
 
 private:
-	application&	m_application;
+	core&	m_core;
 };
 ```
 
@@ -280,10 +280,10 @@ Wiring observers in `main` through the `listeners( )` registry:
 ```cpp
 auto main( ) -> int
 {
-	__using( ::sak::sdl3::, application, window )
+	__using( ::sak::sdl3::, core, window )
 	__using( ::std::, make_shared )
 
-	application app;
+	core app;
 	window main_window( "demo", { 800, 600 } );
 
 	auto controller = make_shared< scene_controller >( app );
