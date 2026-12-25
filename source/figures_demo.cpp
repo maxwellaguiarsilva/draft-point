@@ -193,13 +193,6 @@ namespace demo {
 			virtual auto parameters( ) const -> vector< float > = 0;
 		};
 
-		struct payload
-		{
-			struct entry { GLuint m_type_id; GLuint m_offset; };
-			struct base { position m_position; color  m_color; };	//	total 7 floats
-			struct data { float m_value; };
-		};
-
 		//	glsl evaluators loaded from individual files, keyed by file stem with deterministic type ids
 		class loader
 		{
@@ -282,10 +275,14 @@ namespace demo {
 			auto data( ) noexcept -> bindable& { return m_data; }
 
 		private:
+			struct entry { GLuint m_type_id; GLuint m_offset; };
+			struct head { position m_position; color  m_color; };	//	total 7 floats
+			struct tail { float m_value; };
+
 			const loader&	m_loader;
-			ssbo< payload::entry >	m_entries;
-			ssbo< payload::base >	m_base;
-			ssbo< payload::data >	m_data;
+			ssbo< entry >	m_entries;
+			ssbo< head >	m_base;
+			ssbo< tail >	m_data;
 		};
 
 		//	join one rendered section of blocks and map it back onto the template line
