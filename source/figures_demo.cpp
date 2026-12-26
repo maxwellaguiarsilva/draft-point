@@ -22,21 +22,26 @@ namespace demo {
 
 	__using( ::std::
 		,array
+		,as_bytes
 		,bind_back
 		,make_shared
+		,make_unique
 		,map
 		,pair
 		,regex
 		,shared_ptr
 		,size_t
+		,span
 		,string_view
 		,to_string
+		,unique_ptr
 		,vector
 	)
 	__using( ::std::regex_constants::, ECMAScript, multiline )
 	__using( ::sak::, application, format )
 	__using( ::sak::fso::, text_file )
-	__using( ::sak::opengl::, bindable, program, shader, vertex_array )
+	__using( ::sak::meta::, kind_of )
+	__using( ::sak::opengl::, buffer, program, shader, vertex_array )
 	__using( ::sak::ranges::, fold_left_first, index_of, lazy_transform, to )
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, core, window )
@@ -49,8 +54,106 @@ namespace demo {
 	using	geometry		=	::sak::g2i;
 	using	planar_point	=	::sak::g2f::point;
 	using	namespace	::sak::math;
+
+
+	//	demo-side interface for heterogeneous buffers assigned to storage binding slots
+	struct bindable
+	{
+		virtual ~bindable( ) = default;
+		virtual auto bind( const GLint index ) -> void = 0;
+		virtual auto flush( ) const noexcept -> void = 0;
+	};
+
+
+	//	demo-side shader storage transport over the generic opengl buffer
+	//	adds the flat payload header, upload, growth and slot rebinding owned by the demo layer
 	template< typename t_payload >
-	using	ssbo	=	shader::storage_buffer< t_payload >;
+	class storage_buffer final : public bindable
+	{
+	public:
+		struct ssbo_header { GLuint m_count; GLuint m_stride; };
+
+		explicit storage_buffer(
+			 const size_t initial_count = 0uz
+			,const size_t initial_capacity = 16uz
+		)
+			:m_data( initial_count )
+			,m_capacity( max( initial_count, max( initial_capacity, 1uz ) ) )
+		{
+			m_data.reserve( m_capacity );
+			allocate( m_capacity );
+		}
+
+		auto reserve( const size_t required_capacity ) -> void
+		{
+			if( required_capacity <= m_capacity )
+				return;
+
+			size_t new_capacity = m_capacity;
+			while( new_capacity < required_capacity )
+				new_capacity *= 2uz;
+
+			m_data.reserve( new_capacity );
+			allocate( new_capacity );
+		}
+
+		auto push_back( const t_payload& item ) -> void
+		{
+			reserve( m_data.size( ) + 1uz );
+			m_data.push_back( item );
+		}
+
+		auto clear( ) noexcept -> void { m_data.clear( ); }
+
+		auto flush( ) const noexcept -> void override
+		{
+			write_header( );
+			if( not m_data.empty( ) )
+				m_buffer->update( sizeof( ssbo_header ), as_bytes( span( m_data.data( ), m_data.size( ) ) ) );
+		}
+
+		auto operator[ ]( const size_t index ) -> t_payload& { return m_data[ index ]; }
+		auto data( ) const noexcept -> const vector< t_payload >& { return m_data; }
+
+		auto bind( const GLint index ) -> void override
+		{
+			m_slot = index;
+			rebind( );
+		}
+
+	private:
+		auto allocate( const size_t capacity ) -> void
+		{
+			m_capacity = capacity;
+			m_buffer = make_unique< buffer >( sizeof( ssbo_header ) + capacity * sizeof( t_payload ), buffer::flag::dynamic_storage );
+			write_header( );
+			rebind( );
+		}
+
+		auto rebind( ) noexcept -> void
+		{
+			if( m_slot >= 0 )
+				m_buffer->bind( buffer::target::shader_storage, static_cast< GLuint >( m_slot ) );
+		}
+
+		auto write_header( ) const noexcept -> void
+		{
+			const ssbo_header header{
+				 static_cast< GLuint >( m_data.size( ) )
+				,sizeof( t_payload ) / sizeof( float )
+			};
+			m_buffer->update( 0, as_bytes( span( &header, 1uz ) ) );
+		}
+
+		vector< t_payload >		m_data;
+		size_t					m_capacity;
+		unique_ptr< buffer >	m_buffer;
+		GLint					m_slot{ -1 };
+	};
+
+
+	template< typename t_payload >
+	using	ssbo	=	storage_buffer< t_payload >;
 
 
 	class environment final : public window::listener
@@ -421,18 +524,43 @@ namespace demo {
 	}
 
 
+	//	split a combined glsl document into its named sections
+	auto split_sections( const string_view source ) -> map< string, string >
+	{
+		map< string, string > parsed_sections;
+		for( const auto& [ name, body ] : source
+			|	regex_matches( regex( "^//\\t(\\w+)-shader[\\r\\n]([\\s\\S]*?)^//\\t\\1-shader", ECMAScript | multiline ) )
+			|	match_pair )
+			parsed_sections.emplace( name, body );
+		return	parsed_sections;
+	}
+
+
+	//	compile every named section into a shader of the kind its name declares
+	auto compile_sections( const map< string, string >& sections_by_name ) -> map< shader::type, shader >
+	{
+		map< shader::type, shader > shaders;
+		for( const auto& [ name, body ] : sections_by_name )
+		{
+			const shader::type kind = kind_of< shader::type >( name );
+			shaders.try_emplace( kind, body, kind );
+		}
+		return	shaders;
+	}
+
+
 	//	every glsl section compiled in memory with figure evaluators from the figure loader
 	auto compile_shaders(
 		 const figure::loader& loader
 		,const string& storage_bindings
-	) -> shader::table
+	) -> map< shader::type, shader >
 	{
 		const text_file template_file( shader_directory + "/figures.glsl" );
 		const text_file dispatch_file( shader_directory + "/dispatch-case.glsl" );
 		const string fragment_name( "fragment" );
-		auto sections = shader::split_sections( template_file.content( ) );
+		auto sections = split_sections( template_file.content( ) );
 		sections.at( fragment_name ) = assemble_fragment( sections.at( fragment_name ), loader, storage_bindings, dispatch_file.content( ) );
-		return	shader::compile( sections );
+		return	compile_sections( sections );
 	}
 
 
@@ -600,7 +728,7 @@ namespace demo {
 		} };
 
 		vertex_array	m_vertex_array;
-		shader::table	m_shaders;
+		map< shader::type, shader >	m_shaders;
 		program	m_shader_program;
 		fps		m_frame_limiter{ 60 };
 		//	movement and rotation state, each driven by its own key bindings
