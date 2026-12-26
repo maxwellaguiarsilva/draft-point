@@ -41,7 +41,7 @@ namespace demo {
 	__using( ::sak::ranges::views::, enumerate, match_pair, regex_matches )
 	__using( ::sak::sdl3::, core, window )
 	__using( ::sak::string_tools::, placeholder )
-	__using( ::std::ranges::, count, for_each )
+	__using( ::std::ranges::, for_each )
 	__using( ::std::views::, concat, filter, join, join_with, single, transform, values, zip_transform )
 	__using_alias( ::sak::g3f::, color, position, velocity )
 	__using_static( ::sak::g3f::, zero )
@@ -285,11 +285,10 @@ namespace demo {
 			ssbo< tail >	m_data;
 		};
 
-		//	join one rendered section of blocks and map it back onto the template line
+		//	join one rendered section of blocks
 		template< typename t_view >
 		static auto restored_section(
 			 const t_view& blocks
-			,const size_t marker_line
 			,const string& separator
 			,const string& prefix = { }
 			,const string& suffix = { }
@@ -297,8 +296,7 @@ namespace demo {
 		{
 			return	prefix
 				+ string( blocks | join_with( string( separator ) ) | to )
-				+ suffix
-				+ "\n#line " + to_string( marker_line + 1uz );
+				+ suffix;
 		}
 
 		//	one dispatch case constructing figure_item and inlining its evaluator block from the template
@@ -313,14 +311,6 @@ namespace demo {
 			return	placeholder( dispatch_template ).apply( values );
 		}
 	};
-
-
-	//	one-based line number of a placeholder marker inside its source
-	auto line_number_at( const string& source, const string& marker ) -> size_t
-	{
-		const size_t position = source.find( marker );
-		return	1uz + count( string( source.data( ), position ), '\n' );
-	}
 
 
 	//	cpu sphere defined by its radius
@@ -408,7 +398,6 @@ namespace demo {
 			 storage_name
 			,figure::restored_section(
 				 single( storage_bindings )
-				,line_number_at( fragment_template, fragment.marker( storage_name ) )
 				,"\n"
 			)
 		);
@@ -416,7 +405,6 @@ namespace demo {
 			 declarations_name
 			,figure::restored_section(
 				 loader.figures( ) | values | transform( &figure::loader::entry::m_declarations )
-				,line_number_at( fragment_template, fragment.marker( declarations_name ) )
 				,"\n\n"
 			)
 		);
@@ -424,7 +412,6 @@ namespace demo {
 			 dispatch_name
 			,figure::restored_section(
 				 loader.figures( ) | transform( bind_back( figure::dispatch_case, dispatch_template ) )
-				,line_number_at( fragment_template, fragment.marker( dispatch_name ) )
 				,"\n"
 				,"\t\tswitch( entry.type_id )\n\t\t{\n"
 				,"\n\t\t}"
