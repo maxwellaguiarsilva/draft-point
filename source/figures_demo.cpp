@@ -584,11 +584,8 @@ namespace demo {
 
 			m_camera->view( { 0.0f, 0.0f, -2.0f }, { 0.0f, 0.0f, 1.0f }, { 0.0f, 1.0f, 0.0f } );
 
-			m_figures.write(
-				 sphere{ 0.40f }
-				,{ -1.00f, 0.0f, 1.0f }
-				,{ 0.0f, 1.0f, 1.0f, 1.0f }
-			);
+			m_figures.write( sphere{ 0.40f }, { -1.00f, 0.0f, 1.0f }, { 0.0f, 1.0f, 1.0f, 1.0f } );
+			m_figures.write( sphere{ 0.40f }, {  1.00f, 0.0f, 1.0f }, { 1.0f, 0.0f, 1.0f, 1.0f } );
 			triangle blue_triangle{ triangle::data{
 				 position{ -0.45f, -0.40f, 0.0f }
 				,position{  0.45f, -0.40f, 0.0f }
@@ -596,11 +593,7 @@ namespace demo {
 			} };
 			blue_triangle.position( { 0.00f, 0.0f, 1.0f } );
 			blue_triangle.normal( { 0.35f, 0.25f, -1.0f } );
-			m_figures.write(
-				 blue_triangle
-				,blue_triangle.position( )
-				,{ 1.0f, 1.0f, 0.0f, 1.0f }
-			);
+			m_figures.write( blue_triangle, blue_triangle.position( ), { 1.0f, 1.0f, 0.0f, 1.0f } );
 
 			m_environment->storage( ).flush( );
 			m_camera->storage( ).flush( );
