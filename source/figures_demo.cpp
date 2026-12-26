@@ -497,19 +497,10 @@ namespace demo {
 		const string dispatch_name{ "figure-dispatch" };
 		const placeholder fragment( fragment_template );
 		map< string, string > generated;
-		generated.emplace(
-			 storage_name
-			,figure::restored_section(
-				 single( storage_bindings )
-				,"\n"
-			)
-		);
+		generated.emplace( storage_name, figure::restored_section( single( storage_bindings ), "\n" ) );
 		generated.emplace(
 			 declarations_name
-			,figure::restored_section(
-				 loader.figures( ) | values | transform( &figure::loader::entry::m_declarations )
-				,"\n\n"
-			)
+			,figure::restored_section( loader.figures( ) | values | transform( &figure::loader::entry::m_declarations ), "\n\n" )
 		);
 		generated.emplace(
 			 dispatch_name
@@ -596,7 +587,7 @@ namespace demo {
 			m_figures.write(
 				 sphere{ 0.40f }
 				,{ -1.00f, 0.0f, 1.0f }
-				,{ 1.0f, 0.0f, 0.0f, 1.0f }
+				,{ 0.0f, 1.0f, 1.0f, 1.0f }
 			);
 			triangle blue_triangle{ triangle::data{
 				 position{ -0.45f, -0.40f, 0.0f }
@@ -608,7 +599,7 @@ namespace demo {
 			m_figures.write(
 				 blue_triangle
 				,blue_triangle.position( )
-				,{ 0.0f, 0.0f, 1.0f, 1.0f }
+				,{ 1.0f, 1.0f, 0.0f, 1.0f }
 			);
 
 			m_environment->storage( ).flush( );
