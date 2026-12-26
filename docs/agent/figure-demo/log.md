@@ -34,3 +34,8 @@
 - Make the figure polymorphism runtime instead of compile-time — done
 - Carry the figure parameters in runtime vectors instead of fixed arrays — done
 - Expose the figure name and parameter count through a common base — done
+- Extract a generic OpenGL buffer object into `sak::opengl` — done
+- Move typed shader storage transport and binding slots out of `sak::opengl` into the demo layer — done
+- Reduce the OpenGL shader object to one compiled stage — done
+- Move shader document section parsing and stage-map compilation into the demo layer — done
+- Update the `sak/opengl` and figure demo architecture documentation — done
