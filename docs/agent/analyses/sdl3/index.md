@@ -23,6 +23,10 @@ Rules for documenting an SDL3 API in its subject markdown:
 
 ## Nodes
 
+- [Scope](scope.md): inclusion criteria, standard/`sak` substitution decisions, and complete header classification.
+- [Architecture](architecture.md): SDL3-specific mapping conventions, event categories, and target hierarchy.
+- [Plan](plan.md): dependency-ordered execution waves and per-subject verification.
+- [Tooling](tooling.md): proposed `sdl3-tag` inventory and tagging pipeline.
 - [Core](core.md) [#current] — RAII wrapper for the SDL3 core lifecycle.
 - [Display](display.md) — RAII wrapper for an SDL3 display.
 - [Window](window.md) — RAII wrapper for an SDL3 window.
