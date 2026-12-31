@@ -32,6 +32,8 @@ Rules for documenting an SDL3 API in its subject markdown:
 - [Blend Modes](blend-modes.md): scoped blend mode, operation, factor, and scale mode domains.
 - [Pixels](pixels.md): pixel format, colorspace, value types, and RAII palette wrapper.
 - [Surface](surface.md): RAII surface wrapper, scoped lock guard, blitting, and pixel conversion.
+- [Texture](texture.md): RAII texture wrapper, scoped pixel/surface lock guards, shared rendering enums, and vertex aggregate.
+- [Renderer](renderer.md): RAII 2D renderer, GPU render state, drawing operations, interop boundary, and render event routing.
 - [Video](video.md): video driver enumeration, screensaver control, and system theme query.
 - [Core](core.md): RAII wrapper for the SDL3 core lifecycle, runtime version, metadata, and event routing.
 - [Display](display.md) — RAII wrapper for an SDL3 display.

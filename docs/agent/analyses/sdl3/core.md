@@ -71,4 +71,5 @@ Subject markdown for the `sak::sdl3::core` object.
   - Display events (`DISPLAY_FIRST` through `DISPLAY_LAST`)
   - Window, keyboard, and window-scoped drop events routed via `window::owner_property_key`
   - Windowless drop events routed to `core::listener::drop`
+  - Render events (`RENDER_TARGETS_RESET`, `RENDER_DEVICE_RESET`, `RENDER_DEVICE_LOST`) routed to `window::listener` when `windowID` resolves, otherwise to `core::listener`
   - Custom range routers registered through `core::add_router`
