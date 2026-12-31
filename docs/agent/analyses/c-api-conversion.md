@@ -6,6 +6,16 @@
 - Applies to new domains and to extensions of already converted domains.
 - API surface analysis records source semantics per subject; this document records conversion rules.
 
+## Layer Boundary
+
+- Model each source object as a C++ class with methods and typed values.
+- Use the object class as the semantic type across the public API in place of source ID-named types and raw pointers.
+- Keep source handles, numeric IDs, and C structs inside the class implementation and expose raw identity through one const `id()` accessor for boundary calls.
+- Translate each source operation into an object method, RAII owner, typed value, or listener.
+- Give every class semantic behavior beyond reproducing the source type shape.
+- Keep boundary factories and converters (`from_raw`, `from_id`, `from_sdl`, `to_sdl_*`) private to owning classes or internal to the boundary layer.
+- Audit public signatures for source ID-named types, raw handles, and source structs before validating a domain.
+
 ## Naming and API Surface
 
 - Convert public function names to snake_case.
@@ -37,8 +47,11 @@
 - Wrap an opaque C handle in an RAII class owning its lifetime.
 - Parameterize a handle base with the release entry point when releases follow the same shape.
 - Keep the release function and owned handle in a private destructor object.
-- Expose the raw handle through a const accessor for boundary calls.
-- Use non-owning wrappers for handles owned by another object.
+- Expose the raw handle through the const `id()` accessor for boundary calls.
+- Use non-owning class instances for handles owned by another object.
+- Keep boundary constructors and converters (`from_raw`, `from_id`, `from_sdl`, `to_sdl_*`) private to the owning classes or internal to the boundary layer.
+- Model numeric-ID objects as classes with the object operations, with the numeric ID available through `id()`.
+- Replace source struct fields with typed values; keep the raw source struct private to the boundary layer.
 - Reset an owned resource by replacing its RAII owner.
 - Keep context-global state outside resource objects and expose state operations on demand.
 - Declare special member contracts with the macros from `include/sak/macro/class_helpers.hpp` (`delete_copy_ctc`, `delete_move_ctc`, `delete_copy_move_ctc`, `use_default_copy_ctc`, `use_default_move_ctc`, `use_default_copy_move_ctc`, `use_non_default_copy_ctc`, `use_non_default_move_ctc`, `use_non_default_copy_move_ctc`, `use_default_dtc`, `use_non_default_dtc`).

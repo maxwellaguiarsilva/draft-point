@@ -2,7 +2,7 @@
 
 Target structure and SDL3-specific translation conventions under `include/sak/sdl3/`.
 
-Generic C-to-C++ wrapping rules (handles, bitmasks, enums, error handling, listeners, spans, ranges, macros, deduplication) live in [C API Conversion](../c-api-conversion.md). Header classification lives in [Scope](scope.md). Execution sequence lives in [Plan](plan.md).
+Generic C-to-C++ wrapping rules (handles, bitmasks, enums, error handling, listeners, spans, ranges, macros, deduplication, public surface) live in [C API Conversion](../c-api-conversion.md). Header classification lives in [Scope](scope.md). Execution sequence lives in [Plan](plan.md).
 
 ## SDL3-Specific Conventions
 
@@ -19,8 +19,9 @@ Generic C-to-C++ wrapping rules (handles, bitmasks, enums, error handling, liste
 | Runtime library version and revision (`SDL_GetVersion`, `SDL_GetRevision`) | Exposed as module or `core` queries |
 | Property groups (`SDL_PropertiesID`) | Owned `properties` wrapper exposing typed getters and setters; raw IDs stay at the boundary |
 | Hints (`SDL_hints.h`) | Typed per-domain accessors over the raw hint string boundary |
-| Numeric identifier handles (`SDL_DisplayID`, `SDL_JoystickID`, etc.) | Value wrapper with explicit validity query and boundary conversion |
-| Borrowed pointers owned by another object | Non-owning wrapper holding the raw pointer and a const accessor |
+| Numeric identifier handles (`SDL_DisplayID`, `SDL_JoystickID`, etc.) | OOP object class keyed internally by the source ID; the public API uses the class and raw ID stays behind `id()` |
+| Opaque handle types (`SDL_Window*`, `SDL_Renderer*`, `SDL_Texture*`, `SDL_Surface*`, etc.) | RAII or non-owning OOP class; raw handle stays behind `id()` and boundary factories stay internal |
+| Borrowed pointers owned by another object | Non-owning class instance exposing the semantic object; raw pointer stays behind `id()` |
 | Descriptor structures (e.g. `SDL_GPU*CreateInfo`, `SDL_AudioSpec`) | Aggregate structs with typed enum fields and default initializers |
 | GPU passes (`render`, `compute`, `copy`) | Scoped RAII owners bound to the parent `command_buffer` lifetime |
 | Umbrella header `include/sak/sdl3/sdl3.hpp` | Lists leaf headers retained by `cpp_include_tree` after transitive deduplication |

@@ -88,6 +88,7 @@ Dependencies flow strictly forward: each wave consumes only types introduced in 
 
 ## Per-Subject Verification
 
+- Audit public signatures for SDL ID-named types, raw handles, and SDL structs before validation.
 - Write or update the subject markdown following the documentation rules in [SDL3 Index](index.md).
 - Run `cpp_include_tree` with `flg_auto_fix` before compilation.
 - Run `cpp_code_verifier` on every modified header with zero violations.
