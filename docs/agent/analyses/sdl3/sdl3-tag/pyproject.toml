@@ -1,0 +1,17 @@
+[project]
+name = "sdl3-tag"
+version = "0.1.0"
+description = "Inventory and tagging pipeline for the SDL3 public C API"
+readme = "README.md"
+authors = [
+    { name = "Maxwell Aguiar Silva", email = "maxwellaguiarsilva@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+sdl3-tag = "sdl3_tag:main"
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
