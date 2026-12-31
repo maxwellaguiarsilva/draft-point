@@ -1,0 +1,246 @@
+# Pixels (SDL3)
+
+Subject markdown for `include/sak/sdl3/pixels.hpp`.
+
+- Source object: `include/sak/sdl3/pixels.hpp`.
+- Source of truth: `SDL_pixels.h`.
+- Prefix `SDL_` is declared here and omitted from the function names below.
+
+## Format classification enums
+
+- `SDL_PixelType` (prefix `SDL_PIXELTYPE_`):
+  - `UNKNOWN`
+  - `INDEX1`
+  - `INDEX2`
+  - `INDEX4`
+  - `INDEX8`
+  - `PACKED8`
+  - `PACKED16`
+  - `PACKED32`
+  - `ARRAYU8`
+  - `ARRAYU16`
+  - `ARRAYU32`
+  - `ARRAYF16`
+  - `ARRAYF32`
+- `SDL_BitmapOrder` (prefix `SDL_BITMAPORDER_`):
+  - `NONE`
+  - `4321`
+  - `1234`
+- `SDL_PackedOrder` (prefix `SDL_PACKEDORDER_`):
+  - `NONE`
+  - `XRGB`
+  - `RGBX`
+  - `ARGB`
+  - `RGBA`
+  - `XBGR`
+  - `BGRX`
+  - `ABGR`
+  - `BGRA`
+- `SDL_ArrayOrder` (prefix `SDL_ARRAYORDER_`):
+  - `NONE`
+  - `RGB`
+  - `RGBA`
+  - `ARGB`
+  - `BGR`
+  - `BGRA`
+  - `ABGR`
+- `SDL_PackedLayout` (prefix `SDL_PACKEDLAYOUT_`):
+  - `NONE`
+  - `332`
+  - `4444`
+  - `1555`
+  - `5551`
+  - `565`
+  - `8888`
+  - `2101010`
+  - `1010102`
+
+## Pixel formats
+
+- `SDL_PixelFormat` (prefix `SDL_PIXELFORMAT_`):
+  - Unknown:
+    - `UNKNOWN`
+  - Indexed:
+    - `INDEX1LSB`
+    - `INDEX1MSB`
+    - `INDEX2LSB`
+    - `INDEX2MSB`
+    - `INDEX4LSB`
+    - `INDEX4MSB`
+    - `INDEX8`
+  - Packed 8-bit and 16-bit:
+    - `RGB332`
+    - `XRGB4444`
+    - `XBGR4444`
+    - `XRGB1555`
+    - `XBGR1555`
+    - `ARGB4444`
+    - `RGBA4444`
+    - `ABGR4444`
+    - `BGRA4444`
+    - `ARGB1555`
+    - `RGBA5551`
+    - `ABGR1555`
+    - `BGRA5551`
+    - `RGB565`
+    - `BGR565`
+  - Array 8-bit:
+    - `RGB24`
+    - `BGR24`
+  - Packed 32-bit:
+    - `XRGB8888`
+    - `RGBX8888`
+    - `XBGR8888`
+    - `BGRX8888`
+    - `ARGB8888`
+    - `RGBA8888`
+    - `ABGR8888`
+    - `BGRA8888`
+    - `XRGB2101010`
+    - `XBGR2101010`
+    - `ARGB2101010`
+    - `ABGR2101010`
+  - Array 16-bit and float:
+    - `RGB48`
+    - `BGR48`
+    - `RGBA64`
+    - `ARGB64`
+    - `BGRA64`
+    - `ABGR64`
+    - `RGB48_FLOAT`
+    - `BGR48_FLOAT`
+    - `RGBA64_FLOAT`
+    - `ARGB64_FLOAT`
+    - `BGRA64_FLOAT`
+    - `ABGR64_FLOAT`
+    - `RGB96_FLOAT`
+    - `BGR96_FLOAT`
+    - `RGBA128_FLOAT`
+    - `ARGB128_FLOAT`
+    - `BGRA128_FLOAT`
+    - `ABGR128_FLOAT`
+  - YUV and external:
+    - `YV12`
+    - `IYUV`
+    - `YUY2`
+    - `UYVY`
+    - `YVYU`
+    - `NV12`
+    - `NV21`
+    - `P010`
+    - `EXTERNAL_OES`
+    - `MJPG`
+  - Endian-independent aliases:
+    - `RGBA32`
+    - `ARGB32`
+    - `BGRA32`
+    - `ABGR32`
+    - `RGBX32`
+    - `XRGB32`
+    - `BGRX32`
+    - `XBGR32`
+
+## Colorspace enums
+
+- `SDL_ColorType` (prefix `SDL_COLOR_TYPE_`):
+  - `UNKNOWN`
+  - `RGB`
+  - `YCBCR`
+- `SDL_ColorRange` (prefix `SDL_COLOR_RANGE_`):
+  - `UNKNOWN`
+  - `LIMITED`
+  - `FULL`
+- `SDL_ColorPrimaries` (prefix `SDL_COLOR_PRIMARIES_`):
+  - `UNKNOWN`
+  - `BT709`
+  - `UNSPECIFIED`
+  - `BT470M`
+  - `BT470BG`
+  - `BT601`
+  - `SMPTE240`
+  - `GENERIC_FILM`
+  - `BT2020`
+  - `XYZ`
+  - `SMPTE431`
+  - `SMPTE432`
+  - `EBU3213`
+  - `CUSTOM`
+- `SDL_TransferCharacteristics` (prefix `SDL_TRANSFER_CHARACTERISTICS_`):
+  - `UNKNOWN`
+  - `BT709`
+  - `UNSPECIFIED`
+  - `GAMMA22`
+  - `GAMMA28`
+  - `BT601`
+  - `SMPTE240`
+  - `LINEAR`
+  - `LOG100`
+  - `LOG100_SQRT10`
+  - `IEC61966`
+  - `BT1361`
+  - `SRGB`
+  - `BT2020_10BIT`
+  - `BT2020_12BIT`
+  - `PQ`
+  - `SMPTE428`
+  - `HLG`
+  - `CUSTOM`
+- `SDL_MatrixCoefficients` (prefix `SDL_MATRIX_COEFFICIENTS_`):
+  - `IDENTITY`
+  - `BT709`
+  - `UNSPECIFIED`
+  - `FCC`
+  - `BT470BG`
+  - `BT601`
+  - `SMPTE240`
+  - `YCGCO`
+  - `BT2020_NCL`
+  - `BT2020_CL`
+  - `SMPTE2085`
+  - `CHROMA_DERIVED_NCL`
+  - `CHROMA_DERIVED_CL`
+  - `ICTCP`
+  - `CUSTOM`
+- `SDL_ChromaLocation` (prefix `SDL_CHROMA_LOCATION_`):
+  - `NONE`
+  - `LEFT`
+  - `CENTER`
+  - `TOPLEFT`
+- `SDL_Colorspace` (prefix `SDL_COLORSPACE_`):
+  - `UNKNOWN`
+  - `SRGB`: default for 8-bit RGB surfaces and rendering.
+  - `SRGB_LINEAR`: default for floating-point surfaces.
+  - `HDR10`: default for 10-bit surfaces.
+  - `JPEG`
+  - `BT601_LIMITED`
+  - `BT601_FULL`
+  - `BT709_LIMITED`
+  - `BT709_FULL`
+  - `BT2020_LIMITED`
+  - `BT2020_FULL`
+  - `RGB_DEFAULT`
+  - `YUV_DEFAULT`
+
+## Value structs
+
+- `SDL_Color`: 8-bit RGBA components.
+- `SDL_FColor`: floating-point RGBA components.
+- `SDL_Palette`: indexed color table with reference count managed internally by SDL.
+- `SDL_PixelFormatDetails`: bit masks, bit depths, and shift counts for a pixel format.
+
+## Format queries and color mapping
+
+- `GetPixelFormatName(SDL_PixelFormat format) -> const char *`
+- `GetMasksForPixelFormat(SDL_PixelFormat format, int *bpp, Uint32 *Rmask, Uint32 *Gmask, Uint32 *Bmask, Uint32 *Amask) -> bool`
+- `GetPixelFormatForMasks(int bpp, Uint32 Rmask, Uint32 Gmask, Uint32 Bmask, Uint32 Amask) -> SDL_PixelFormat`
+- `GetPixelFormatDetails(SDL_PixelFormat format) -> const SDL_PixelFormatDetails *`: borrowed static metadata pointer.
+- `MapRGB(const SDL_PixelFormatDetails *format, const SDL_Palette *palette, Uint8 r, Uint8 g, Uint8 b) -> Uint32`
+- `MapRGBA(const SDL_PixelFormatDetails *format, const SDL_Palette *palette, Uint8 r, Uint8 g, Uint8 b, Uint8 a) -> Uint32`
+- `GetRGB(Uint32 pixelvalue, const SDL_PixelFormatDetails *format, const SDL_Palette *palette, Uint8 *r, Uint8 *g, Uint8 *b) -> void`
+- `GetRGBA(Uint32 pixelvalue, const SDL_PixelFormatDetails *format, const SDL_Palette *palette, Uint8 *r, Uint8 *g, Uint8 *b, Uint8 *a) -> void`
+
+## Palette lifecycle
+
+- `CreatePalette(int ncolors) -> SDL_Palette *`: owned handle.
+- `SetPaletteColors(SDL_Palette *palette, const SDL_Color *colors, int firstcolor, int ncolors) -> bool`
+- `DestroyPalette(SDL_Palette *palette) -> void`

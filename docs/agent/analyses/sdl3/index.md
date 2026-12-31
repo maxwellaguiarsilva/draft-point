@@ -27,6 +27,11 @@ Rules for documenting an SDL3 API in its subject markdown:
 - [Architecture](architecture.md): SDL3-specific mapping conventions, event categories, and target hierarchy.
 - [Plan](plan.md): dependency-ordered execution waves and per-subject verification.
 - [Tooling](tooling.md): proposed `sdl3-tag` inventory and tagging pipeline.
+- [Properties](properties.md): RAII wrapper and typed accessors for SDL3 property groups.
+- [Hints](hints.md): typed hint accessors and RAII watcher callbacks.
+- [Blend Modes](blend-modes.md): scoped blend mode, operation, factor, and scale mode domains.
+- [Pixels](pixels.md): pixel format, colorspace, value types, and RAII palette wrapper.
+- [Surface](surface.md): RAII surface wrapper, scoped lock guard, blitting, and pixel conversion.
 - [Core](core.md) [#current] — RAII wrapper for the SDL3 core lifecycle.
 - [Display](display.md) — RAII wrapper for an SDL3 display.
 - [Window](window.md) — RAII wrapper for an SDL3 window.
