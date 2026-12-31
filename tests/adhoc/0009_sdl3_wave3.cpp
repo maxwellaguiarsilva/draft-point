@@ -207,11 +207,11 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 		SDL_Event event{ };
 		event.type = SDL_EVENT_RENDER_TARGETS_RESET;
 		event.render.windowID = 0;
-		events::push( event );
+		SDL_PushEvent( &event );
 		event.type = SDL_EVENT_RENDER_DEVICE_RESET;
-		events::push( event );
+		SDL_PushEvent( &event );
 		event.type = SDL_EVENT_RENDER_DEVICE_LOST;
-		events::push( event );
+		SDL_PushEvent( &event );
 		app.poll( );
 
 		ensure( core_observer->targets_reset_count == 1, "core render_targets_reset not dispatched" );
@@ -238,8 +238,8 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 
 		SDL_Event window_render_event{ };
 		window_render_event.type = SDL_EVENT_RENDER_TARGETS_RESET;
-		window_render_event.render.windowID = pair.window.window_id( );
-		events::push( window_render_event );
+		window_render_event.render.windowID = SDL_GetWindowID( pair.window.id( ) );
+		SDL_PushEvent( &window_render_event );
 		app.poll( );
 		ensure( window_observer->targets_reset_count == 1, "window render_targets_reset not dispatched" );
 		//	--------------------------------------------------

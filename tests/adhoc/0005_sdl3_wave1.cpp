@@ -106,14 +106,17 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 			const auto masks = pixels::masks( pixel_format::rgba32 );
 			ensure( masks.bits_per_pixel == 32, "rgba32 must be 32 bpp" );
 			ensure( pixels::format_for( masks ) == pixel_format::rgba32, "format roundtrip mismatch" );
-			const auto* details = pixels::details( pixel_format::rgba32 );
-			const auto mapped = pixels::map_rgba( details, color{ 10, 20, 30, 40 } );
-			const auto decoded = pixels::read_rgba( mapped, details );
+			const auto details = pixels::details( pixel_format::rgba32 );
+			ensure( details.has_value( ), "pixel format details must exist" );
+			const auto mapped = pixels::map_rgba( *details, color{ 10, 20, 30, 40 } );
+			const auto decoded = pixels::read_rgba( mapped, *details );
 			ensure( decoded.red == 10 and decoded.green == 20 and decoded.blue == 30 and decoded.alpha == 40, "rgba roundtrip mismatch" );
 			palette entries( 2 );
-			const array< SDL_Color, 2 > table{ SDL_Color{ 255, 0, 0, 255 }, SDL_Color{ 0, 255, 0, 255 } };
+			const array< color, 2 > table{ color{ 255, 0, 0, 255 }, color{ 0, 255, 0, 255 } };
 			entries.colors( table );
 			ensure( entries.count( ) == 2, "palette count mismatch" );
+			const auto colors = entries.colors( );
+			ensure( colors.size( ) == 2 and colors[ 0 ].red == 255 and colors[ 1 ].green == 255, "palette colors mismatch" );
 		}
 
 		//	surface
