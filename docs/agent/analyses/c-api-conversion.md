@@ -12,7 +12,8 @@
 - Use the object class as the semantic type across the public API in place of source ID-named types and raw pointers.
 - Keep source handles, numeric IDs, and C structs inside the class implementation and expose raw identity through one const `id()` accessor for boundary calls.
 - Translate each source operation into an object method, RAII owner, typed value, or listener.
-- Give every class semantic behavior beyond reproducing the source type shape.
+- Give every resource and domain-operation class semantic behavior beyond reproducing the source type shape.
+- Model state-only source descriptors as typed value aggregates whose fields and boundary converters carry the semantics.
 - Keep boundary factories and converters (`from_raw`, `from_id`, `from_sdl`, `to_sdl_*`) private to owning classes or internal to the boundary layer.
 - Audit public signatures for source ID-named types, raw handles, and source structs before validating a domain.
 
