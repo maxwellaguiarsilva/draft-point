@@ -109,7 +109,7 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 			const auto* details = pixels::details( pixel_format::rgba32 );
 			const auto mapped = pixels::map_rgba( details, color{ 10, 20, 30, 40 } );
 			const auto decoded = pixels::read_rgba( mapped, details );
-			ensure( decoded.r == 10 and decoded.g == 20 and decoded.b == 30 and decoded.a == 40, "rgba roundtrip mismatch" );
+			ensure( decoded.red == 10 and decoded.green == 20 and decoded.blue == 30 and decoded.alpha == 40, "rgba roundtrip mismatch" );
 			palette entries( 2 );
 			const array< SDL_Color, 2 > table{ SDL_Color{ 255, 0, 0, 255 }, SDL_Color{ 0, 255, 0, 255 } };
 			entries.colors( table );
@@ -127,7 +127,7 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 			source.clear( { 0.0f, 0.0f, 0.0f, 1.0f } );
 			source.write_pixel( { 2, 3 }, color{ 100, 150, 200, 255 } );
 			const auto px = source.read_pixel( { 2, 3 } );
-			ensure( px.r == 100 and px.g == 150 and px.b == 200 and px.a == 255, "surface pixel mismatch" );
+			ensure( px.red == 100 and px.green == 150 and px.blue == 200 and px.alpha == 255, "surface pixel mismatch" );
 			{
 				const auto lock = source.lock( );
 				ensure( lock.pixels( ).size( ) >= 16 * 16 * 4, "locked pixel span too small" );
