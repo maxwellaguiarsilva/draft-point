@@ -70,6 +70,21 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 			ensure( copy_group.number( "count" ) == 42, "copied property mismatch" );
 			group.clear( "count" );
 			ensure( not group.has( "count" ), "cleared property should not exist" );
+			int payload = 0;
+			group.pointer( "opaque", properties::pointer_value{ &payload } );
+			ensure( group.pointer( "opaque" ) == properties::pointer_value{ &payload }, "pointer property mismatch" );
+			int cleaned = 0;
+			{
+				properties cleanup_group;
+				int owned_value = 0;
+				cleanup_group.pointer_with_cleanup(
+					"owned"
+					,properties::pointer_value{ &owned_value }
+					,[ & ]( properties::pointer_value ) { ++cleaned; }
+				);
+				ensure( cleanup_group.pointer( "owned" ).valid( ), "cleanup pointer must be set" );
+			}
+			ensure( cleaned == 1, "pointer cleanup must run on group destruction" );
 		}
 
 		//	hints

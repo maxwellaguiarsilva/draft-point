@@ -242,7 +242,8 @@ auto main( const int argument_count, const char* argument_values[ ] ) -> int
 			peek_event.type = custom_type;
 			SDL_PushEvent( &peek_event );
 			array< event, 2 > buffer{ };
-			ensure( events::peep( buffer, event_action::peek, custom_type, custom_type ) == 1, "peep must see 1 event" );
+			const auto custom_event_type = static_cast< event_type >( custom_type );
+			ensure( events::peep( buffer, event_action::peek, custom_event_type, custom_event_type ) == 1, "peep must see 1 event" );
 			events::flush( static_cast< event_type >( custom_type ) );
 			ensure( not events::has( static_cast< event_type >( custom_type ) ), "flush must clear custom event" );
 		}
